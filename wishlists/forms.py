@@ -8,6 +8,15 @@ class WishlistForm(forms.ModelForm):
         fields = ['title', 'description', 'visibility', 'group', 'category']
         category = forms.ChoiceField(choices=Wishlist.CATEGORY_CHOICES, initial='other')
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only offer groups the user belongs to, so a wishlist can't be
+        # attached to someone else's group by posting its ID.
+        from groups.models import Group
+        self.fields['group'].queryset = (
+            Group.objects.filter(members=user) if user is not None else Group.objects.none()
+        )
+
     def clean(self):
         cleaned_data = super().clean()
         group = cleaned_data.get('group')  # Get the group associated with the wishlist

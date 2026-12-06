@@ -1,4 +1,6 @@
-import random
+import hmac
+import secrets
+import time
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import CustomUserCreationForm,  PasswordResetEmailForm
@@ -100,7 +102,7 @@ def login_view(request):
         if form.is_valid():
             user = form.get_user()
             login(request, user)
-            messages.success(request, 'Welcome back to WishCraft!')
+            messages.success(request, 'Welcome back to WishNet!')
             return redirect('index')
         else:
             messages.error(request, 'Invalid username or password. Please try again.')
@@ -115,9 +117,21 @@ def custom_logout(request):
     logout(request)
     return redirect('/')
 
-def generate_otp(user):
-    otp = str(random.randint(100000,999999))
-    return otp 
+OTP_TTL_SECONDS = 10 * 60
+OTP_MAX_ATTEMPTS = 5
+RESET_SESSION_KEYS = (
+    'reset_otp', 'reset_user_id', 'reset_otp_created',
+    'reset_otp_attempts', 'reset_verified_user_id',
+)
+
+
+def generate_otp():
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def _clear_reset_session(request):
+    for key in RESET_SESSION_KEYS:
+        request.session.pop(key, None)
 
 
 def forgot_password(request):
@@ -125,65 +139,76 @@ def forgot_password(request):
         form = PasswordResetEmailForm(request.POST)
         if form.is_valid():
             email = form.cleaned_data['email']
-            try:
-                user = CustomUser.objects.get(email=email)
-                otp = generate_otp(user)
-                request.session['otp'] = otp
-                request.session['request_user'] = user.id 
+            _clear_reset_session(request)
+            user = CustomUser.objects.filter(email__iexact=email).first()
+            if user:
+                otp = generate_otp()
+                request.session['reset_otp'] = otp
+                request.session['reset_user_id'] = user.id
+                request.session['reset_otp_created'] = time.time()
+                request.session['reset_otp_attempts'] = 0
                 send_mail(
-                    'Password Reset OTP',
-                    f'OTP to reset your password is: {otp}',
-                    settings.EMAIL_HOST_USER,
+                    'Your WishNet password reset code',
+                    f'Your code to reset your WishNet password is: {otp}\n\n'
+                    f'It expires in {OTP_TTL_SECONDS // 60} minutes. '
+                    'If you did not ask for this, you can ignore this email.',
+                    settings.DEFAULT_FROM_EMAIL,
                     [user.email],
-                    fail_silently=False 
+                    fail_silently=False,
                 )
-                return redirect('accounts:verify_otp')    
-            except CustomUser.DoesNotExist:
-                messages.error(request, "No user found with this email")
-                return render(request, "accounts/forgot_password.html", {'form': form})
-        else:
-            return render(request, "accounts/forgot_password.html", {'form': form})
+            # Same response whether or not the email exists, so this form
+            # can't be used to find out who has an account.
+            messages.info(request, "If an account uses that email, we've sent it a 6-digit code.")
+            return redirect('accounts:verify_otp')
     else:
         form = PasswordResetEmailForm()
     return render(request, "accounts/forgot_password.html", {'form': form})
 
+
 def verify_otp(request):
     if request.method == 'POST':
-        otp_entered = request.POST['otp']
-        otp_stored = request.session.get('otp')
-        if otp_entered == otp_stored:
-            user_id = request.session.get('request_user')
-            if user_id:
-                user = CustomUser.objects.get(id=user_id)
-                return redirect('accounts:reset_password', user_id=user.id)
-            else:
-                messages.error(request, "Session expired. Please request OTP again.")
-                return redirect('accounts:forgot_password')
-        else:
-            messages.error(request, "Invalid OTP.")
-            return render(request, 'accounts/verify_otp.html')
+        otp_stored = request.session.get('reset_otp')
+        created = request.session.get('reset_otp_created', 0)
+        attempts = request.session.get('reset_otp_attempts', 0)
+
+        if not otp_stored or time.time() - created > OTP_TTL_SECONDS or attempts >= OTP_MAX_ATTEMPTS:
+            _clear_reset_session(request)
+            messages.error(request, "That code has expired. Please request a new one.")
+            return redirect('accounts:forgot_password')
+
+        otp_entered = request.POST.get('otp', '').strip()
+        if hmac.compare_digest(otp_entered, otp_stored):
+            user_id = request.session.get('reset_user_id')
+            _clear_reset_session(request)
+            request.session['reset_verified_user_id'] = user_id
+            return redirect('accounts:reset_password')
+
+        request.session['reset_otp_attempts'] = attempts + 1
+        messages.error(request, "Invalid code.")
     return render(request, 'accounts/verify_otp.html')
 
-def reset_password(request,user_id):
-    user = CustomUser.objects.get(id=user_id)
+
+def reset_password(request):
+    # Only reachable after verify_otp has stored the verified user in this session.
+    user_id = request.session.get('reset_verified_user_id')
+    user = CustomUser.objects.filter(id=user_id).first() if user_id else None
+    if user is None:
+        messages.error(request, "Please verify your email code first.")
+        return redirect('accounts:forgot_password')
+
     if request.method == 'POST':
-       form = SetPasswordForm(user = user,data=request.POST)
-       if form.is_valid():
-           form.save()
-           if 'otp' in request.session:
-               del request.session['otp']   
-           if 'request_user' in request.session:
-               del request.session['request_user']
-           messages.error(request,"Your Password has been reset succesfully ")
-           return redirect('accounts:login')   
+        form = SetPasswordForm(user=user, data=request.POST)
+        if form.is_valid():
+            form.save()
+            _clear_reset_session(request)
+            messages.success(request, "Your password has been reset. Please log in.")
+            return redirect('accounts:login')
     else:
-        form = SetPasswordForm(user = user)
-    return render(request,'accounts/reset_password.html',{'form':form})
+        form = SetPasswordForm(user=user)
+    return render(request, 'accounts/reset_password.html', {'form': form})
 
 
-from django.shortcuts import render, get_object_or_404
-from django.contrib.auth import get_user_model
-
+@login_required
 def view_profile(request, user_id=None):
     # If no user_id is provided, use the logged-in user by default
     user = get_object_or_404(get_user_model(), id=user_id if user_id else request.user.id)

@@ -10,7 +10,7 @@
         <form method="POST">
             {% csrf_token %}
             <button type="submit" class="btn btn-danger">Delete Item</button>
-            <a href="{% url 'wishlist_detail' pk=item.wishlist.id %}" class="btn btn-secondary">Cancel</a>
+            <a href="{% url 'wishlists:wishlist_detail' pk=item.wishlist.id %}" class="btn btn-secondary">Cancel</a>
         </form>
     </div>
 </div>

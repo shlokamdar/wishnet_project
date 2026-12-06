@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
+from django.views.decorators.http import require_POST
 import random
 from .models import Group, Profile, generate_group_code
 from .forms import GroupForm
@@ -70,7 +71,8 @@ from django.db.models import Sum
 @login_required
 def group_detail(request, group_id):
     # Fetch the group object by ID
-    group = get_object_or_404(Group, id=group_id)
+    # Only members (the admin is always a member) can open a group.
+    group = get_object_or_404(Group, id=group_id, members=request.user)
     user = request.user
 
     # Initialize the assigned member and their wishlists
@@ -132,12 +134,15 @@ def leave_group(request, group_id):
     return redirect('groups:group_detail', group_id=group_id)
 
 @login_required
+@require_POST
 def remove_member(request, group_id):
-    group = get_object_or_404(Group, id=group_id)
-    if request.method == "POST" and request.user == group.admin:
-        member_id = request.POST.get('member_id')
-        member = get_object_or_404(get_user_model(), id=member_id)
+    group = get_object_or_404(Group, id=group_id, admin=request.user)
+    member = get_object_or_404(group.members, id=request.POST.get('member_id'))
+    if member == group.admin:
+        messages.error(request, "The admin can't be removed from their own group.")
+    else:
         group.members.remove(member)
+        messages.success(request, f"{member.username} was removed from the group.")
     return redirect('groups:group_detail', group_id=group.id)
 
 from django.shortcuts import render, get_object_or_404, redirect
@@ -159,32 +164,29 @@ def get_price_range_value(price_range):
     return price_mapping.get(price_range, 0)  # Default to 0 if no match
 
 @login_required
+@require_POST
 def add_wishlist_to_group(request, group_id):
-    group = get_object_or_404(Group, id=group_id)
+    group = get_object_or_404(Group, id=group_id, members=request.user)
 
-    if request.user in group.members.all():
-        if request.method == "POST":
-            wishlist_id = request.POST.get('wishlist')
-            wishlist = get_object_or_404(Wishlist, id=wishlist_id)
+    # Members can only attach their own wishlists.
+    wishlist = get_object_or_404(Wishlist, id=request.POST.get('wishlist'), user=request.user)
 
-            # Calculate the total price by summing the values of price_range
-            total_price = sum(get_price_range_value(item.price_range) for item in wishlist.items.all())
+    # Calculate the total price by summing the values of price_range
+    total_price = sum(get_price_range_value(item.price_range) for item in wishlist.items.all())
 
-            # Check if the total price exceeds the group’s budget limit
-            if total_price > group.budget_limit:
-                messages.error(request, f"Your wishlist exceeds the group's budget limit of {group.budget_limit}!")
-            else:
-                group.wishlists.add(wishlist)
-                group.save()
-                messages.success(request, f"Wishlist '{wishlist.title}' added to the group successfully!")
-
-            return redirect('groups:group_detail', group_id=group.id)
+    # Check if the total price exceeds the group’s budget limit
+    if total_price > group.budget_limit:
+        messages.error(request, f"Your wishlist exceeds the group's budget limit of {group.budget_limit}!")
+    else:
+        group.wishlists.add(wishlist)
+        messages.success(request, f"Wishlist '{wishlist.title}' added to the group successfully!")
 
     return redirect('groups:group_detail', group_id=group.id)
 
 
 
 @login_required
+@require_POST
 def assign_secret_santa(request, group_id):
     group = get_object_or_404(Group, id=group_id)
 

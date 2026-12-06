@@ -19,16 +19,11 @@ class LoginForm(forms.Form):
 
 
 class PasswordResetEmailForm(forms.Form):
+    # No existence check here: telling visitors "no user found" would reveal
+    # which emails have accounts.
     email = forms.EmailField(label="Email Address", max_length=255)
 
-    def clean_email(self):
-        email = self.cleaned_data.get('email')
-        try:
-            CustomUser.objects.get(email=email)
-        except CustomUser.DoesNotExist:
-            raise forms.ValidationError("No user found with this email")
-        return email
-    
+
 class EditProfileForm(forms.ModelForm):
     class Meta:
         model = CustomUser
