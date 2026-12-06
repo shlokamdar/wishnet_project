@@ -55,7 +55,7 @@
 
     <!-- Add Item and Share Wishlist Buttons (Visible only for the wishlist owner) -->
     {% if wishlist.user == user %}
-        <a href="{% url 'wishlists:share_wishlist' wishlist.id %}" class="btn btn-primary mt-4">Share Wishlist</a>
+        <a href="{% url 'wishlists:vault' %}" class="btn btn-primary mt-4">{% if wishlist.is_shared %}Manage share link{% else %}Share from my vault{% endif %}</a>
         <a href="{% url 'wishlists:add_item' wishlist_id=wishlist.id %}" class="btn btn-primary mt-4">Add Item</a>
     {% endif %}
     

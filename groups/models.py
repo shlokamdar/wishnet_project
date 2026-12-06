@@ -1,93 +1,64 @@
-from django.db import models
-from django.contrib.auth import get_user_model
-import random
+import secrets
 import string
-from django.db import transaction
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
 
 
-# Utility function to generate group code
+JOIN_CODE_ALPHABET = string.ascii_uppercase + string.digits
+
+
 def generate_group_code():
-    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+    return ''.join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(8))
 
 
 class Group(models.Model):
     name = models.CharField(max_length=255)
     admin = models.ForeignKey(
-        get_user_model(),
+        settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='admin_groups'
+        related_name='admin_groups',
     )  # The user who manages the group
 
     budget_limit = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     group_members_limit = models.IntegerField(default=10)
-    total_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
-    
-    secret_santa_assigned = models.BooleanField(default=False)  
 
-    # Join code for group invitations
-    join_code = models.CharField(max_length=6, unique=True, blank=True)
+    # Members can join until this moment; the admin draws names after it.
+    registration_deadline = models.DateTimeField(null=True, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
 
-    # Members of the group
-    members = models.ManyToManyField(get_user_model(), related_name='group_members')
-    assigned_member = models.ManyToManyField(
-        get_user_model(),
-        related_name='assigned_groups',
-        blank=True
-    )
-    
-    # Wishlist associated with the group
+    # Set when the admin draws names; membership is frozen from then on.
+    drawn_at = models.DateTimeField(null=True, blank=True)
+    # Set when the admin reveals who everyone's Santa was.
+    revealed_at = models.DateTimeField(null=True, blank=True)
+
+    # Join code for group invitations (older groups have 6 characters)
+    join_code = models.CharField(max_length=8, unique=True, blank=True, editable=False)
+
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='group_members')
+
+    # Wishlists members have added to the group
     wishlists = models.ManyToManyField('wishlists.Wishlist', related_name='groups', blank=True)
 
     @property
-    def is_budget_exceeded(self):
-        """
-        Checks whether the total price of items in all wishlists exceeds the group's budget limit.
-        """
-        # Mapping of price ranges to numeric values (you can adjust this mapping if necessary)
-        price_range_map = {
-            '0_100': 100,
-            '101_200': 200,
-            '201_300': 300,
-            '301_500': 500,
-            '501_1000': 1000,
-            '1001_2000': 2000,
-            '2001_5000': 5000,
-            '5001_above': 5001,  # You can adjust this if necessary, e.g., cap it to 5000 or something
-        }
+    def names_drawn(self):
+        return self.drawn_at is not None
 
-        # Calculate total price by summing up the mapped price range values
-        total_price = sum(
-            price_range_map.get(item.price_range, 0) for wishlist in self.wishlists.all() for item in wishlist.items.all()
-        )
+    @property
+    def registration_open(self):
+        if self.names_drawn:
+            return False
+        return self.registration_deadline is None or timezone.now() < self.registration_deadline
 
-        return total_price > self.budget_limit
-
-    def assign_secret_santa(self):
-        """
-        Randomly assigns Secret Santa members within the group.
-        """
-        members = list(self.members.all())
-        random.shuffle(members)
-
-        profiles_to_update = []
-        for i, member in enumerate(members):
-            assigned_member = members[(i + 1) % len(members)]  # Next member gets assigned
-            profile = member.profile  # Assuming the Profile is already created
-            profile.secret_santa_assigned_to = assigned_member
-            profiles_to_update.append(profile)
-
-        with transaction.atomic():
-            Profile.objects.bulk_update(profiles_to_update, ['secret_santa_assigned_to'])
-
-        self.secret_santa_assigned = False  # Mark as assigned
-        self.save()
+    @property
+    def revealed(self):
+        return self.revealed_at is not None
 
     def save(self, *args, **kwargs):
-        """
-        Overridden save method to generate a unique join code if not already set.
-        """
+        """Generate a unique join code on first save."""
         if not self.join_code:
             while True:
                 code = generate_group_code()
@@ -100,17 +71,88 @@ class Group(models.Model):
         return self.name
 
 
+class Assignment(models.Model):
+    """In `group`, `giver` buys a gift for `receiver`. One row per giver per group."""
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name='assignments')
+    giver = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='santa_assignments',
+    )
+    receiver = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='giftee_assignments',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    gift_sent = models.BooleanField(default=False)
+    gift_received = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['group', 'giver'], name='one_giftee_per_giver_per_group'),
+            models.UniqueConstraint(fields=['group', 'receiver'], name='one_santa_per_receiver_per_group'),
+            models.CheckConstraint(condition=~models.Q(giver=models.F('receiver')), name='no_self_assignment'),
+        ]
+
+    def __str__(self):
+        return f'{self.group}: assignment #{self.pk}'
+
 
 class Profile(models.Model):
-    user = models.OneToOneField(get_user_model(), on_delete=models.CASCADE)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     pseudoname = models.CharField(max_length=100, blank=True, null=True)
-    secret_santa_assigned_to = models.ForeignKey(
-        get_user_model(),
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='secret_santa'
-    )
 
     def __str__(self):
         return self.user.username
+
+
+class Membership(models.Model):
+    """A member's gift preferences for one group."""
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name='entries')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='group_entries')
+    preferences = models.TextField(
+        blank=True,
+        help_text="Likes, dislikes, sizes, allergies — anything that helps your Santa.",
+    )
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['group', 'user'], name='one_entry_per_member')]
+
+
+class Wish(models.Model):
+    """One item on a member's wishlist for a group: plain text, with an optional link and price."""
+
+    entry = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name='wishes')
+    text = models.CharField(max_length=200)
+    link = models.URLField(blank=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+
+class Exclusion(models.Model):
+    """Two members who must not draw each other (in either direction)."""
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name='exclusions')
+    user_a = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    user_b = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['group', 'user_a', 'user_b'], name='unique_exclusion'),
+            models.CheckConstraint(condition=~models.Q(user_a=models.F('user_b')), name='exclusion_needs_two_people'),
+        ]
+
+
+class Message(models.Model):
+    """Anonymous chat between a Santa (giver) and their giftee, tied to one assignment."""
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='messages')
+    from_santa = models.BooleanField()
+    text = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(default=timezone.now)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']

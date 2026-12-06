@@ -1,41 +1,20 @@
-{% extends "dashboard_base.html" %}
-
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Join a group · WishNet{% endblock %}
 {% block content %}
-<div class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
-  <!-- Make the card wider by increasing the width -->
-  <div class="card shadow-sm p-4" style="width: 450px; border-radius: 12px;">
-    <h3 class="text-center mb-4" style="font-weight: 600; color: #333;">Join a Group</h3>
-
-    <!-- Display messages -->
-    {% if messages %}
-      <div class="mb-3">
-        {% for message in messages %}
-          <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %}">
-            {{ message }}
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-
-    <!-- Group joining form -->
-    <form method="post" class="d-grid gap-3">
-      {% csrf_token %}
-      <div class="form-group">
-        <label for="group_code" class="form-label" style="font-weight: 500;">Enter Group Code:</label>
-        <input type="text" name="group_code" id="group_code" class="form-control" placeholder="Group Code" required>
-      </div>
-
-      <!-- Pseudonym field -->
-      <div class="form-group">
-        <label for="pseudonym" class="form-label" style="font-weight: 500;">Enter Your Pseudonym:</label>
-        <input type="text" name="pseudonym" id="pseudonym" class="form-control" 
-               placeholder="Enter pseudonym (optional)" value="{{ request.user.profile.pseudonym }}" >
-      </div>
-
-      <button type="submit" class="btn btn-danger w-100" style="border-radius: 8px; font-weight: 500;">
-        Join Group
-      </button>
-    </form>
-  </div>
+<div class="container py-5" style="max-width:440px">
+    <div class="card">
+        <div class="card-header"><h5><i class="fa-solid fa-ticket" aria-hidden="true"></i> Join with a code</h5></div>
+        <div class="card-body position-relative">
+            <img src="{% static 'img/festive/house.png' %}" alt="" class="wn-card-art" style="width:52px" aria-hidden="true">
+            <form method="post">
+                {% csrf_token %}
+                <label for="group_code" class="form-label">Group code</label>
+                <input type="text" id="group_code" name="group_code" class="form-control text-uppercase mb-3" maxlength="8" placeholder="e.g. K7Q2M9XA" required autofocus>
+                <button type="submit" class="btn btn-primary w-100">Join group</button>
+            </form>
+            <p class="text-muted small mt-3 mb-0">Got a link instead? Just open it, and it'll take you straight in.</p>
+        </div>
+    </div>
 </div>
-{% endblock content %}
+{% endblock %}

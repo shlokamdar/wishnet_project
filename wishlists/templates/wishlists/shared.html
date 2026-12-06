@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ wishlist.title }} · WishNet{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width:720px">
+    <div class="card">
+        <div class="card-header wrap"><h5><i class="fa-solid fa-gift" aria-hidden="true"></i> {{ wishlist.user }}'s wishlist</h5></div>
+        <div class="card-body p-4 position-relative">
+            <img src="{% static 'img/festive/ornament.png' %}" alt="" class="wn-card-art" aria-hidden="true">
+            <h2 class="mb-1">{{ wishlist.title }}</h2>
+            {% if wishlist.description %}<p class="text-muted">{{ wishlist.description|linebreaksbr }}</p>{% endif %}
+            <ul class="list-unstyled mt-3">
+                {% for item in items %}
+                    <li class="wn-wish-row">
+                        <div>
+                            <strong>{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.name }} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i></a>{% else %}{{ item.name }}{% endif %}</strong>
+                            {% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}
+                        </div>
+                        {% if item.price_range %}<span class="badge bg-info">₹{{ item.get_price_range_display }}</span>{% endif %}
+                    </li>
+                {% empty %}
+                    <li class="wn-empty">No wishes on this list yet.</li>
+                {% endfor %}
+            </ul>
+            <p class="small text-muted mb-0 mt-4"><i class="fa-solid fa-link" aria-hidden="true"></i> You're seeing this because {{ wishlist.user }} shared a private link with you.</p>
+        </div>
+    </div>
+    {% if not user.is_authenticated %}
+        <p class="text-center mt-4">Want your own? <a href="{% url 'accounts:register' %}">Make a free WishNet wishlist</a></p>
+    {% endif %}
+</div>
+{% endblock %}

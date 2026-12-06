@@ -4,6 +4,9 @@ from . import views
 app_name = 'wishlists'
 
 urlpatterns = [
+    path('', views.vault, name='vault'),
+    path('<int:pk>/share/toggle/', views.toggle_share, name='toggle_share'),
+    path('s/<str:token>/', views.shared_wishlist, name='shared_wishlist'),
     path('create/', views.create_wishlist, name='create_wishlist'),
     path('wishlist_list/<int:user_id>/', views.wishlist_list, name='wishlist_list'),  # Added user_id here
     path('wishlist_detail/<int:pk>/', views.wishlist_detail, name='wishlist_detail'),

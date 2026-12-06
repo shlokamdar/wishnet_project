@@ -68,7 +68,13 @@ class Wishlist(models.Model):
     group = models.ForeignKey('groups.Group', related_name='wishlist_set', on_delete=models.CASCADE, null=True, blank=True)
     category = models.CharField(max_length=255, choices=CATEGORY_CHOICES, default='other')
     created_at = models.DateTimeField(auto_now_add=True)
-    
+    # Secret link for sharing. None means the list is private; anyone with the link can view it read-only.
+    share_token = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
+
+    @property
+    def is_shared(self):
+        return bool(self.share_token)
+
     def __str__(self):
         return self.title
 
@@ -89,9 +95,9 @@ class WishlistItem(models.Model):
 
     wishlist = models.ForeignKey(Wishlist, on_delete=models.CASCADE, related_name='items')
     name = models.CharField(max_length=200)
-    description = models.TextField()
-    price_range = models.CharField(max_length=10, choices=RANGE_CHOICES)  # Using price range choices
-    url = models.URLField()
+    description = models.TextField(blank=True)
+    price_range = models.CharField(max_length=10, choices=RANGE_CHOICES, blank=True)
+    url = models.URLField(blank=True)
     image = models.ImageField(upload_to='wishlist_items/', null=True, blank=True)
     bought = models.BooleanField(default=False)
 

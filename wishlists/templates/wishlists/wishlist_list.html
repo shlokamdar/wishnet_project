@@ -5,9 +5,9 @@
     <div class="py-4 px-3">
         <h3 class="mb-4 text-center text-black">
             {% if is_own_wishlists %}
-                🎄 Your Wishlists 🎁
+                <i class="fa-solid fa-tree" aria-hidden="true"></i> Your Wishlists <i class="fa-solid fa-gift" aria-hidden="true"></i>
             {% else %}
-                🎄 {{ user.username }}'s Wishlists 🎁
+                <i class="fa-solid fa-tree" aria-hidden="true"></i> {{ user.username }}'s Wishlists <i class="fa-solid fa-gift" aria-hidden="true"></i>
             {% endif %}
         </h3>
     </div> 
@@ -68,9 +68,9 @@
         {% empty %}
             <p class="text-center text-muted">
                 {% if is_own_wishlists %}
-                    You have no wishlists yet. Create one now! 🎄
+                    You have no wishlists yet. Create one now!
                 {% else %}
-                    {{ user.username }} has no wishlists yet. 🎄
+                    {{ user.username }} has no wishlists yet.
                 {% endif %}
             </p>
         {% endfor %}

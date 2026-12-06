@@ -1,89 +1,30 @@
 {% extends "base.html" %}
 {% load static %}
-
-{% block title %} WishNet | Login {% endblock title %}
-
+{% block title %}Log in · WishNet{% endblock %}
 {% block content %}
-    <div class="container d-flex justify-content-center align-items-center" style="min-height: 100vh;">
-        <div class="card shadow-lg p-4" style="width: 100%; max-width: 400px; border-radius: 10px;">
-            <!-- Welcome back message -->
-            <h2 class="text-center mb-4">Welcome Back to <span class="text-danger">WishNet</span></h2>
-            
-            <!-- Inline "Create one!" link -->
-            <p class="text-center">Don't have an account? <a href='{% url 'accounts:register' %}' class="d-inline">Create one!</a></p>
-            
-            <!-- Login Form -->
-            <form method="POST">
+<div class="container py-5" style="max-width:420px">
+    <div class="card">
+        <div class="card-header"><h5><i class="fa-solid fa-tree" aria-hidden="true"></i> Welcome back</h5></div>
+        <div class="card-body position-relative">
+            <img src="{% static 'img/festive/envelope.png' %}" alt="" class="wn-card-art" style="width:52px" aria-hidden="true">
+            <form method="post">
                 {% csrf_token %}
-                
-                <!-- Display non-field errors -->
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger">
-                        <ul>
-                            {% for error in form.non_field_errors %}
-                                <li>{{ error }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                {% endif %}
-                
-                <!-- Loop through form fields and display errors -->
-                {% for field in form %}
-                    {% if field.errors %}
-                        <div class="alert alert-danger">
-                            <strong>{{ field.label }}:</strong>
-                            <ul>
-                                {% for error in field.errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
-                {% endfor %}
-
-                <!-- Username Input -->
-                <div class="form-group mb-3">
-                    <label for="username">Username</label>
-                    <input type="text" name="username" class="form-control rounded-pill" placeholder="Enter Username" required>
+                <input type="hidden" name="next" value="{{ next }}">
+                <div class="mb-3">
+                    <label class="form-label" for="id_username">Email or username</label>
+                    <input type="text" name="username" id="id_username" class="form-control" autocomplete="username" required autofocus value="{{ form.username.value|default_if_none:'' }}">
                 </div>
-
-                <!-- Password Input -->
-                <div class="form-group mb-3">
-                    <label for="password">Password</label>
-                    <div class="input-group">
-                        <input type="password" name="password" id="password" class="form-control rounded-pill" placeholder="Enter Password" required>
-                        <span id="toggle-password" class="input-group-text">
-                            <i class="fas fa-eye"></i>
-                        </span>
-                    </div>
+                <div class="mb-3">
+                    <label class="form-label" for="id_password">Password</label>
+                    <input type="password" name="password" id="id_password" class="form-control" autocomplete="current-password" required>
                 </div>
-
-                <!-- Login Button -->
-                <button type="submit" class="btn btn-danger rounded-pill w-100">Login</button>
-                
-                <!-- Forgot Password Link -->
-                <div class="text-center mt-2">
-                    <a href="forgot_password" style="color:black;">Forgot Password?</a>
-                </div>
+                <button type="submit" class="btn btn-primary w-100">Log in</button>
             </form>
-        </div> 
+            <div class="d-flex justify-content-between mt-3">
+                <a href="{% url 'accounts:forgot_password' %}">Forgot password?</a>
+                <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign up</a>
+            </div>
+        </div>
     </div>
-
-    <script>
-        // Get the password input field and the eye icon
-        const passwordField = document.getElementById('password');
-        const toggleButton = document.getElementById('toggle-password');
-    
-        // Toggle visibility of the password field
-        toggleButton.addEventListener('click', function() {
-            if (passwordField.type === 'password') {
-                passwordField.type = 'text';
-                toggleButton.innerHTML = '<i class="fas fa-eye-slash"></i>';  // Change to 'eye-slash'
-            } else {
-                passwordField.type = 'password';
-                toggleButton.innerHTML = '<i class="fas fa-eye"></i>';  // Change to 'eye'
-            }
-        });
-    </script>
-
-{% endblock content %}
+</div>
+{% endblock %}

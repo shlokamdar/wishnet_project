@@ -1,0 +1,7 @@
+{% extends "emails/_layout.html" %}
+{% block body %}
+<p>Hi {{ user }},</p>
+<p>You've joined <strong>{{ group.name }}</strong>.</p>
+<p>Add a few wishes and your gift preferences so your Secret Santa isn't guessing.{% if group.registration_deadline %} Sign-ups close on <strong>{{ group.registration_deadline|date:"j M Y, H:i" }}</strong>.{% endif %}</p>
+<p><a href="{{ group_url }}" style="background:#B3122E;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;display:inline-block">Add my wishes</a></p>
+{% endblock %}

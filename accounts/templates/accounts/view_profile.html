@@ -1,143 +1,66 @@
-{% extends "dashboard_base.html" %}
-
+{% extends "base.html" %}
 {% load static %}
-
-{% block title %}
-  {{ user.username }} | Profile
-{% endblock title %}
-
-{% block navbar %}
-<!-- Off-canvas Navbar for small screens -->
-<nav class="navbar navbar-expand-lg navbar-light bg-light">
-    <div class="container-fluid">
-        <!-- Navbar Logo -->
-        <a class="navbar-brand" href="{% url 'index' %}">
-            <img src="{% static 'media/navbar.svg' %}" alt="Logo" class="img-fluid" style="max-width: 200px;">
-        </a>
-
-        <!-- Toggle Button for Off-Canvas Navbar -->
-        <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavbar" aria-controls="offcanvasNavbar">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-
-        <!-- Off-canvas Menu -->
-        <div class="offcanvas offcanvas-start" tabindex="-1" id="offcanvasNavbar" aria-labelledby="offcanvasNavbarLabel">
-            <div class="offcanvas-header">
-                <h5 class="offcanvas-title" id="offcanvasNavbarLabel">WishNet</h5>
-                <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-            </div>
-            <div class="offcanvas-body">
-                <ul class="navbar-nav justify-content-end flex-grow-1 pe-3">
-                    {% if user.is_authenticated %}
-                    <a href="{% url 'accounts:logout' %}" class="btn btn-danger rounded-pill mx-2">Logout</a>
-                    {% else %}
-                    <a href="{% url 'accounts:login' %}" class="btn btn-white text-danger border border-danger rounded-pill mx-2">Login</a>
-                    <a href="{% url 'accounts:register' %}" class="btn btn-danger text-white rounded-pill mx-2">Register</a>
-                    {% endif %}
-                </ul>
-            </div>
-        </div>
-    </div>
-</nav>
-{% endblock navbar %}
-
+{% block title %}{{ profile_user }} · WishNet{% endblock %}
 {% block content %}
-<div class="container my-4" style="max-width: 800px;">
-    <h2 class="text-center mb-4">
-        {% if user == request.user %}
-            Your Profile
+<div class="wn-banner" style="background-image:url('{% static 'img/festive/garland.jpg' %}')"></div>
+<div class="container pb-5" style="max-width:900px">
+    <div class="wn-profile-head">
+        {% if profile_user.profile_picture %}
+            <img src="{{ profile_user.profile_picture.url }}" alt="" class="wn-avatar">
         {% else %}
-            Viewing {{ user.username }}'s Profile
+            <div class="wn-avatar wn-avatar-initial" aria-hidden="true">{{ profile_user.display_name|first|upper }}</div>
         {% endif %}
-    </h2>
-
-    <!-- Display messages -->
-    {% if messages %}
-        <div class="alert alert-info">
-            {% for message in messages %}
-                <p>{{ message }}</p>
-            {% endfor %}
+        <div class="flex-grow-1">
+            <h2 class="mb-0">{{ profile_user }}</h2>
+            <p class="text-muted mb-0">Member since {{ profile_user.date_joined|date:"F Y" }}</p>
         </div>
-    {% endif %}
+        {% if is_own_profile %}
+            <a href="{% url 'accounts:edit_profile' %}" class="btn btn-outline-success"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit profile</a>
+        {% endif %}
+    </div>
 
-    <div class="card shadow">
-        <div class="card-header bg-danger text-white text-center">
-            <h5>
-                {% if user == request.user %}
-                    Your Details
-                {% else %}
-                    User Details
-                {% endif %}
-            </h5>
-        </div>
-        <div class="card-body">
-            <!-- Profile Picture -->
-            {% if user.profile_picture %}
-                <div class="text-center mb-3">
-                    <img src="{{ user.profile_picture.url }}" alt="{{ user.username }}'s Profile Picture" 
-                         class="img-fluid rounded-circle" 
-                         style="max-width: 150px; border: 5px solid #f8f9fa;">
-                </div>
-            {% else %}
-                <div class="text-center mb-3">
-                    <img src="{% static 'media/default.jpg' %}" alt="Default Profile Picture" 
-                         class="img-fluid rounded-circle" 
-                         style="max-width: 150px; border: 5px solid #f8f9fa;">
-                </div>
-            {% endif %}
-
-            <!-- User Details -->
-            <p><strong>Username:</strong> {{ user.username }}</p>
-            <p><strong>Email:</strong> {{ user.email }}</p>
-            <p><strong>Pseudoname:</strong> {{ user.pseudoname|default:"Not provided" }}</p>
-            <p><strong>Bio:</strong> {{ user.bio|default:"No bio provided" }}</p>
-            <p><strong>Address:</strong> {{ user.address|default:"Not provided" }}</p>
-            <p><strong>Date of Birth:</strong> {{ user.date_of_birth|date:"F j, Y"|default:"Not provided" }}</p>
-            <p><strong>Joined On:</strong> {{ user.date_joined|date:"F j, Y" }}</p>
-
-
-            <!-- My Wishlists Button -->
-            
-                <a href="{% url 'wishlists:wishlist_list' user_id=user.id %}" class="btn btn-danger rounded-pill mb-2">
-                    {% if user == request.user %}
-                        View My Wishlists
-                    {% else %}
-                        View {{ user.username }}'s Wishlists
-                    {% endif %}
-                </a>
-        
-
-            {% if user != request.user %}
-                <!-- Friend's Profile Actions -->
-                <div class="text-center">
-                    {% if user in request.user.friends.all %}
-                        <form method="POST" action="{% url 'friendship:remove_friend' user.id %}">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger rounded-pill mb-2">
-                                Remove Friend
-                            </button>
-                        </form>
-                    {% else %}
-                        <form method="POST" action="{% url 'friendship:send_friend_request' user.id %}">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger rounded-pill mb-2">
-                                Send Friend Request
-                            </button>
-                        </form>
+    <div class="row g-4 mt-1">
+        <div class="col-md-7">
+            <div class="card h-100">
+                <div class="card-header"><h5><i class="fa-solid fa-user" aria-hidden="true"></i> About</h5></div>
+                <div class="card-body">
+                    <p class="mb-3">{{ profile_user.bio|default:"No bio yet."|linebreaksbr }}</p>
+                    {% if is_own_profile %}
+                        <dl class="wn-dl mb-0">
+                            <dt>Email</dt><dd>{{ profile_user.email }}</dd>
+                            <dt>Birthday</dt><dd>{{ profile_user.date_of_birth|date:"j F"|default:"Not added" }}</dd>
+                            <dt>Delivery address</dt><dd>{{ profile_user.address|default:"Not added" }}</dd>
+                        </dl>
+                        <p class="small text-muted mt-3 mb-0"><i class="fa-solid fa-lock" aria-hidden="true"></i> Only you can see your email, birthday and address.</p>
                     {% endif %}
                 </div>
-            {% else %}
-                <!-- Logged-in User's Actions -->
-                <div class="text-center">
-                    <a href="{% url 'accounts:edit_profile' %}" class="btn btn-danger rounded-pill mb-2">
-                        Edit Profile
-                    </a>
-                    <a href="#" class="btn btn-light rounded-pill mb-2">
-                        Change Password
-                    </a>
+            </div>
+        </div>
+        <div class="col-md-5 d-flex flex-column gap-4">
+            {% if is_own_profile %}
+            <div class="card">
+                <div class="card-body position-relative">
+                    <img src="{% static 'img/festive/gift-bag.png' %}" alt="" class="wn-card-art" aria-hidden="true">
+                    <h5 class="display-font"><i class="fa-solid fa-vault" aria-hidden="true"></i> Wishlist vault</h5>
+                    <p class="mb-1"><strong>{{ wishlist_count }}</strong> list{{ wishlist_count|pluralize }}, <strong>{{ shared_count }}</strong> shared by link</p>
+                    <p class="small text-muted">Private by default, shareable whenever you choose.</p>
+                    <a href="{% url 'wishlists:vault' %}" class="btn btn-primary btn-sm">Open my vault</a>
                 </div>
+            </div>
             {% endif %}
+            <div class="card">
+                <div class="card-header"><h5><i class="fa-solid fa-users" aria-hidden="true"></i> {% if is_own_profile %}My groups{% else %}Groups you share{% endif %}</h5></div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        {% for g in shared_groups %}
+                            <li class="mb-1"><i class="fa-solid fa-tree wn-li-icon" aria-hidden="true"></i><a href="{% url 'groups:group_detail' g.id %}">{{ g.name }}</a></li>
+                        {% empty %}
+                            <li class="wn-empty">None yet.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
         </div>
     </div>
 </div>
-{% endblock content %}
+{% endblock %}

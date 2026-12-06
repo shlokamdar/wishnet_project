@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Join {{ group.name }} · WishNet{% endblock %}
+{% block content %}
+<div class="container py-5 text-center" style="max-width:520px">
+    <div class="card">
+        <div class="card-header wrap"><h5><i class="fa-solid fa-sleigh" aria-hidden="true"></i> You're invited!</h5></div>
+        <div class="card-body p-4">
+            <img src="{% static 'img/festive/house.png' %}" alt="" width="110" class="mb-3" aria-hidden="true">
+            <h2 class="mb-2">{{ group.name }}</h2>
+            <p class="text-muted mb-1">Organised by {{ group.admin }} · Budget ₹{{ group.budget_limit }}</p>
+            {% if group.registration_deadline %}<p class="text-muted">Sign up before {{ group.registration_deadline|date:"j M Y, H:i" }}</p>{% endif %}
+            {% if group.registration_open %}
+                <a href="{% url 'accounts:register' %}?next={{ next }}" class="btn btn-primary btn-lg w-100 mb-2">Sign up and join</a>
+                <a href="{% url 'accounts:login' %}?next={{ next }}" class="btn btn-outline-success w-100">I already have an account</a>
+            {% else %}
+                <p class="wn-empty">Sign-ups for this group have closed.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

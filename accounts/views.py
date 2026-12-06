@@ -1,121 +1,108 @@
 import hmac
 import secrets
 import time
-from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect, render
-from .forms import CustomUserCreationForm,  PasswordResetEmailForm
-from django.contrib.auth.forms import SetPasswordForm
-from django.contrib.auth import login, logout
-from django.contrib.auth.forms import AuthenticationForm
-from .models import CustomUser
-from django.core.mail import send_mail
-from django.conf import settings
-from .forms import EditProfileForm
-from django.shortcuts import render
-from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
-from groups.models import Group  # Import your Group model
-from wishlists.models import Wishlist  # Import the Wishlist model
-from friendship.models import FriendRequest
-from django.db.models import Q
 
-# Create your views here.
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
+from django.core.mail import send_mail
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+
+from groups.models import Assignment, Group, Message, Profile
+
+from .forms import CustomUserCreationForm, PasswordResetEmailForm
+from .models import CustomUser
+
+
+def _safe_next(request, default):
+    """The ?next= target if it points at this site, otherwise `default`."""
+    target = request.POST.get('next') or request.GET.get('next')
+    if target and url_has_allowed_host_and_scheme(target, {request.get_host()}, request.is_secure()):
+        return target
+    return default
+
+
 def index(request):
     if request.user.is_authenticated:
-        return redirect('accounts:dashboard')  # Use the 'accounts' namespace
+        return redirect('accounts:dashboard')
     return render(request, 'index.html')
 
-from django.shortcuts import render
-from friendship.models import FriendRequest
-from wishlists.models import Wishlist
-from django.contrib.auth.decorators import login_required
-from django.db.models import Q
 
 @login_required
 def dashboard(request):
-    # Fetch user groups
-    user_groups = Group.objects.filter(members=request.user)
-    
-    # Fetch accepted friends from both directions
-    friend_requests = FriendRequest.objects.filter(
-        Q(from_user=request.user, status=FriendRequest.ACCEPTED) |
-        Q(to_user=request.user, status=FriendRequest.ACCEPTED)
-    )
-    
-    # Create a list of friends (exclude logged-in user)
-    friends = []
-    for fr in friend_requests:
-        if fr.from_user == request.user:
-            friends.append(fr.to_user)
-        else:
-            friends.append(fr.from_user)
-    
-    # Filter out the logged-in user from the friend list (if included)
-    friends = [friend for friend in friends if friend != request.user]
-    
-    # Fetch wishlists based on visibility settings:
-    wishlists = Wishlist.objects.filter(
-        Q(user=request.user, visibility='private') |  # Private wishlists visible only to the user
-        Q(user__in=friends, visibility='public')  # Public wishlists visible to friends
-    )
-    
-    # Fetch pending friend requests
-    pending_requests = FriendRequest.objects.filter(to_user=request.user, status=FriendRequest.PENDING)
+    user = request.user
+    groups = list(Group.objects.filter(members=user).select_related('admin').order_by('-created_at'))
 
-    # Prepare context to pass to the template
-    context = {
-        'user_groups': user_groups,
-        'friends': friends,
-        'pending_requests': pending_requests,
-        'wishlists': wishlists,
+    giving = {
+        a.group_id: a
+        for a in Assignment.objects.filter(giver=user, group__in=groups).select_related('receiver')
     }
+    receiving = {a.group_id: a for a in Assignment.objects.filter(receiver=user, group__in=groups)}
 
-    return render(request, 'accounts/dashboard.html', context)
+    cards = []
+    for group in groups:
+        as_santa = giving.get(group.id)
+        as_giftee = receiving.get(group.id)
+        unread = 0
+        if as_santa:
+            unread += Message.objects.filter(assignment=as_santa, from_santa=False, read_at__isnull=True).count()
+        if as_giftee:
+            unread += Message.objects.filter(assignment=as_giftee, from_santa=True, read_at__isnull=True).count()
+        cards.append({
+            'group': group,
+            'giftee': as_santa.receiver if as_santa else None,
+            'as_santa': as_santa,
+            'as_giftee': as_giftee,
+            'unread': unread,
+            'has_wishes': group.entries.filter(user=user, wishes__isnull=False).exists(),
+        })
 
+    return render(request, 'accounts/dashboard.html', {'cards': cards})
 
-
-
-
-
-
-
-from groups.models import Profile  # Import Profile model
 
 def register(request):
+    next_url = _safe_next(request, '')
     if request.method == 'POST':
-        form = CustomUserCreationForm(request.POST, request.FILES)
+        form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            user = form.save()  # Save the user
-            # Manually create Profile for the newly created user
-            Profile.objects.create(user=user)  # Create the Profile instance
-            return redirect('accounts:dashboard')  # Redirect to the dashboard or login page after successful registration
+            user = form.save()
+            Profile.objects.get_or_create(user=user)
+            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+            messages.success(request, f"Welcome to WishNet, {user.display_name}!")
+            return redirect(next_url or 'accounts:dashboard')
     else:
         form = CustomUserCreationForm()
-    
-    return render(request, 'accounts/register.html', {'form': form})
+    return render(request, 'accounts/register.html', {'form': form, 'next': next_url})
 
 
 def login_view(request):
+    next_url = _safe_next(request, '')
     if request.method == 'POST':
-        form = AuthenticationForm(request, data=request.POST)
-        
+        data = request.POST.copy()
+        # New accounts use their email as the username, so emails log in too.
+        ident = data.get('username', '').strip()
+        match = CustomUser.objects.filter(email__iexact=ident).first() if '@' in ident else None
+        if match:
+            data['username'] = match.username
+        form = AuthenticationForm(request, data=data)
         if form.is_valid():
             user = form.get_user()
             login(request, user)
-            messages.success(request, 'Welcome back to WishNet!')
-            return redirect('index')
-        else:
-            messages.error(request, 'Invalid username or password. Please try again.')
-    
+            messages.success(request, f"Welcome back, {user.display_name}!")
+            return redirect(next_url or 'accounts:dashboard')
+        messages.error(request, 'Wrong email or password. Please try again.')
     else:
         form = AuthenticationForm()
-
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(request, 'accounts/login.html', {'form': form, 'next': next_url})
 
 
 def custom_logout(request):
     logout(request)
     return redirect('/')
+
 
 OTP_TTL_SECONDS = 10 * 60
 OTP_MAX_ATTEMPTS = 5
@@ -212,8 +199,15 @@ def reset_password(request):
 def view_profile(request, user_id=None):
     # If no user_id is provided, use the logged-in user by default
     user = get_object_or_404(get_user_model(), id=user_id if user_id else request.user.id)
-    is_own_profile = request.user.id == user.id  # Check if the logged-in user is viewing their own profile
-    return render(request, 'accounts/view_profile.html', {'user': user, 'is_own_profile': is_own_profile})
+    is_own_profile = request.user.id == user.id
+    shared_groups = Group.objects.filter(members=request.user).filter(members=user)
+    return render(request, 'accounts/view_profile.html', {
+        'profile_user': user,
+        'is_own_profile': is_own_profile,
+        'shared_groups': shared_groups if not is_own_profile else Group.objects.filter(members=user),
+        'wishlist_count': user.wishlists.count(),
+        'shared_count': user.wishlists.exclude(share_token=None).count(),
+    })
 
 
 

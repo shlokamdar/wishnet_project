@@ -1,201 +1,265 @@
-{% extends 'dashboard_base.html' %}
-
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ group.name }} · WishNet{% endblock %}
 {% block content %}
-<div class="container mt-4">
-    <div class="row">
-        <!-- Left Panel: Assigned Member's Wishlist -->
-        <div class="col-12 col-md-6 mb-4">
-            <div class="card">
-                <div class="card-header">
-                    <h5>Assigned Member's Wishlist</h5>
-                </div>
-                <div class="card-body">
-                    {% if assigned_member %}
-                        <h6>Assigned Member: {{ assigned_member.username }}</h6>
-                        {% if assigned_member_wishlists %}
-                            <ul>
-                                {% for wishlist in assigned_member_wishlists %}
-                                    <li>
-                                        <strong>{{ wishlist.title }}</strong>
-                                        <ul>
-                                            {% for item in wishlist.items.all %}
-                                                <li>{{ item.name }} - <span class="badge bg-info">{{ item.price_range }}</span></li>
-                                            {% endfor %}
-                                        </ul>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        {% else %}
-                            <p>{{ assigned_member.username }} has no wishlists within the budget.</p>
+<div class="wn-banner" style="background-image:url('{% static 'img/festive/garland.jpg' %}')"></div>
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+            <h2 class="mb-0">{{ group.name }}</h2>
+            <span class="text-muted">Organised by {{ group.admin }} · Budget ₹{{ group.budget_limit }}</span>
+        </div>
+        {% if group.registration_open and group.registration_deadline %}
+            <span class="badge rounded-pill text-bg-light border p-2"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Sign-ups close in <strong id="countdown" data-deadline="{{ group.registration_deadline|date:'c' }}">{{ group.registration_deadline|timeuntil }}</strong></span>
+        {% endif %}
+    </div>
+
+    <ul class="wn-steps">
+        <li class="done">Joined</li>
+        <li class="{% if wishes %}done{% else %}now{% endif %}">Wishes added</li>
+        <li class="{% if group.names_drawn %}done{% elif wishes %}now{% endif %}">Names drawn</li>
+        <li class="{% if as_santa.gift_sent %}done{% elif as_santa %}now{% endif %}">Gift sent</li>
+        <li class="{% if group.revealed %}done{% endif %}">Reveal</li>
+    </ul>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <!-- Who you're buying for -->
+            <div class="card mb-4">
+                <div class="card-header wrap"><h5><i class="fa-solid fa-gift" aria-hidden="true"></i> Your giftee</h5></div>
+                <div class="card-body position-relative">
+                    <img src="{% static 'img/festive/gift-bag.png' %}" alt="" class="wn-card-art" aria-hidden="true">
+                    {% if as_santa %}
+                        <p class="mb-1 text-muted">You're buying a gift for</p>
+                        <h4>{{ as_santa.receiver }}</h4>
+                        {% if giftee_entry.preferences %}
+                            <p class="mb-2"><strong>Preferences:</strong> {{ giftee_entry.preferences|linebreaksbr }}</p>
                         {% endif %}
+                        <ul class="list-unstyled">
+                            {% for wish in giftee_entry.wishes.all %}
+                                <li class="mb-1"><i class="fa-solid fa-gift wn-li-icon" aria-hidden="true"></i> {% if wish.link %}<a href="{{ wish.link }}" target="_blank" rel="noopener noreferrer">{{ wish.text }}</a>{% else %}{{ wish.text }}{% endif %}
+                                    {% if wish.price %}<span class="badge bg-info">₹{{ wish.price|floatformat:0 }}</span>{% if wish.price > group.budget_limit %} <span class="badge text-bg-secondary">over budget</span>{% endif %}{% endif %}</li>
+                            {% empty %}
+                                <li class="wn-empty">No wishes yet. Ask them in the chat!</li>
+                            {% endfor %}
+                        </ul>
+                        <div class="wn-secret mb-3"><i class="fa-solid fa-user-secret" aria-hidden="true"></i> Don't reveal yourself!</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{% url 'groups:chat' as_santa.id %}" class="btn btn-primary"><i class="fa-solid fa-comments" aria-hidden="true"></i> Ask them anonymously</a>
+                            <form method="post" action="{% url 'groups:gift_status' as_santa.id %}">{% csrf_token %}
+                                <button class="btn {% if as_santa.gift_sent %}btn-success{% else %}btn-outline-success{% endif %}">{% if as_santa.gift_sent %}<i class="fa-solid fa-circle-check" aria-hidden="true"></i> Gift sent{% else %}Mark gift as sent{% endif %}</button>
+                            </form>
+                        </div>
+                    {% elif group.names_drawn %}
+                        <p class="wn-empty mb-0">You joined after the draw, so you don't have a giftee in this group.</p>
                     {% else %}
-                        <p>No assigned member found for Secret Santa.</p>
+                        <p class="wn-empty mb-0">Names haven't been drawn yet. Once {{ group.admin }} draws them, you'll see who you're buying for here and get an email.</p>
                     {% endif %}
                 </div>
             </div>
 
-            <ul>
-                {% for wishlist in group.wishlists.all %}
-                    {% if wishlist.user == user %}
-                        <br>
-                        <h6>My Wishlist</h6>
-                        <li>
-                            <strong>{{ wishlist.title }}</strong>
-                            <ul>
-                                {% for item in wishlist.items.all %}
-                                    <li>{{ item.name }} - <span class="badge bg-info">{{ item.price_range }}</span></li>
-                                {% endfor %}
-                            </ul>
-                        </li>
-                    {% endif %}
-                {% empty %}
-                    <p>No wishlist added to this group yet.</p>
-                {% endfor %}
-            </ul>
+            {% if as_giftee %}
+            <div class="card mb-4">
+                <div class="card-header gold d-flex align-items-center gap-2"><img src="{% static 'img/festive/santa.png' %}" alt="" class="wn-chip-art" aria-hidden="true"><h5>Your Secret Santa</h5></div>
+                <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+                    <span class="me-auto">{% if group.revealed %}It was <strong>{{ as_giftee.giver }}</strong>!{% else %}Someone in this group is buying for you. Chat with them anonymously.{% endif %}</span>
+                    <a href="{% url 'groups:chat' as_giftee.id %}" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-comments" aria-hidden="true"></i> Chat with your Santa</a>
+                    <form method="post" action="{% url 'groups:gift_status' as_giftee.id %}">{% csrf_token %}
+                        <button class="btn btn-sm {% if as_giftee.gift_received %}btn-success{% else %}btn-outline-success{% endif %}">{% if as_giftee.gift_received %}<i class="fa-solid fa-gift" aria-hidden="true"></i> Received!{% else %}Mark gift as received{% endif %}</button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- My wishes -->
+            <div class="card" id="my-wishes">
+                <div class="card-header"><h5><i class="fa-solid fa-list-check" aria-hidden="true"></i> My wishes</h5></div>
+                <div class="card-body position-relative">
+                    <img src="{% static 'img/festive/pudding.png' %}" alt="" class="wn-card-art" aria-hidden="true">
+                    <ul class="list-unstyled">
+                        {% for wish in wishes %}
+                            <li class="d-flex align-items-center gap-2 mb-2">
+                                <span class="me-auto"><i class="fa-solid fa-gift wn-li-icon" aria-hidden="true"></i> {% if wish.link %}<a href="{{ wish.link }}" target="_blank" rel="noopener noreferrer">{{ wish.text }}</a>{% else %}{{ wish.text }}{% endif %}
+                                    {% if wish.price %}<span class="badge bg-info">₹{{ wish.price|floatformat:0 }}</span>{% endif %}</span>
+                                <form method="post" action="{% url 'groups:delete_wish' group.id wish.id %}">{% csrf_token %}
+                                    <button class="btn btn-sm btn-link text-danger" aria-label="Remove wish"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                                </form>
+                            </li>
+                        {% empty %}
+                            <li class="wn-empty mb-2">No wishes yet. Add one so your Santa isn't guessing!</li>
+                        {% endfor %}
+                    </ul>
+                    <form method="post" action="{% url 'groups:add_wish' group.id %}" class="row g-2 mb-4">
+                        {% csrf_token %}
+                        <div class="col-12">{{ wish_form.text }}</div>
+                        <div class="col-sm-7">{{ wish_form.link }}</div>
+                        <div class="col-sm-3">{{ wish_form.price }}</div>
+                        <div class="col-sm-2 d-grid"><button class="btn btn-success">Add</button></div>
+                        <div class="form-text">Text is enough. A link and price are optional.</div>
+                    </form>
+                    <form method="post" action="{% url 'groups:save_preferences' group.id %}">
+                        {% csrf_token %}
+                        <label class="form-label fw-semibold" for="{{ prefs_form.preferences.id_for_label }}">Gift preferences</label>
+                        {{ prefs_form.preferences }}
+                        <button class="btn btn-outline-success btn-sm mt-2">Save preferences</button>
+                    </form>
+                </div>
+            </div>
         </div>
 
-        <!-- Right Panel: Group Details (Admin section) -->
-        <div class="col-12 col-md-6">
+        <div class="col-lg-5">
+            <!-- Invite -->
+            {% if group.registration_open %}
             <div class="card mb-4">
-                <div class="card-header">
-                    <h5>Group Details</h5>
+                <div class="card-header gold"><h5><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Invite people</h5></div>
+                <div class="card-body position-relative">
+                    <img src="{% static 'img/festive/envelope.png' %}" alt="" class="wn-card-art" aria-hidden="true">
+                    <p class="mb-1">Join code</p>
+                    <div class="wn-code mb-3">{{ group.join_code }}</div>
+                    <div class="input-group mb-2">
+                        <input id="join-url" class="form-control" value="{{ join_url }}" readonly>
+                        <button class="btn btn-success" type="button" id="copy-link">Copy</button>
+                    </div>
+                    <a class="btn btn-outline-success btn-sm" target="_blank" rel="noopener"
+                       href="https://wa.me/?text={{ 'Join our Secret Santa on WishNet: '|urlencode }}{{ join_url|urlencode }}">
+                        <i class="fab fa-whatsapp"></i> Share on WhatsApp</a>
+                    <a class="btn btn-outline-success btn-sm" href="mailto:?subject={{ 'Join our Secret Santa'|urlencode }}&body={{ join_url|urlencode }}">
+                        <i class="fas fa-envelope"></i> Email</a>
                 </div>
+            </div>
+            {% endif %}
+
+            <div class="card mb-4">
+                <div class="card-header"><h5><i class="fa-solid fa-users" aria-hidden="true"></i> Members ({{ member_count }}/{{ group.group_members_limit }})</h5></div>
                 <div class="card-body">
-                    <p><strong>Group Name:</strong> {{ group.name }}</p>
-                    <p><strong>Admin:</strong> {{ group.admin.username }}</p>
-                    <p><strong>Join Code:</strong> {{ group.join_code }}</p>
-                    <p><strong>Budget Limit:</strong> ₹{{ group.budget_limit }}</p>
-                    <p><strong>Group Members Limit:</strong> {{ group.group_members_limit }}</p>
-                    <p><strong>Created At:</strong> {{ group.created_at }}</p>
-                    {% if group.members.all %}
-                        <p><strong>Admin:</strong> {{ group.admin.username }}</p>
+                    {% if is_admin %}
+                        <ul class="list-unstyled mb-2">
+                            {% for row in tracker %}
+                                <li class="d-flex align-items-center gap-2 mb-1">
+                                    <span class="me-auto">{{ row.user }}{% if row.user == group.admin %} <span class="text-muted small">(admin)</span>{% endif %}</span>
+                                    {% if row.has_wishes %}<span class="badge text-bg-success">wishes <i class="fa-solid fa-check" aria-hidden="true"></i></span>{% else %}<span class="badge text-bg-warning">no wishes</span>{% endif %}
+                                    {% if not group.names_drawn and row.user != group.admin %}
+                                        <form method="post" action="{% url 'groups:remove_member' group.id %}" onsubmit="return confirm('Remove {{ row.user|escapejs }} from the group?')">{% csrf_token %}
+                                            <input type="hidden" name="member_id" value="{{ row.user.id }}">
+                                            <button class="btn btn-sm btn-link text-danger p-0" aria-label="Remove member"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                                        </form>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        {% if missing_count and not group.names_drawn %}
+                            <form method="post" action="{% url 'groups:send_reminders' group.id %}">{% csrf_token %}
+                                <button class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Remind {{ missing_count }} without wishes</button>
+                            </form>
+                        {% endif %}
                     {% else %}
-                        <p>No members in this group yet.</p>
-                    {% endif %}
-
-                    {% if user == group.admin %}
-                        <!-- Admin Actions -->
-                        <hr>
-                        <h6>Admin Actions</h6>
-                        <form method="POST" action="{% url 'groups:remove_member' group.id %}">
-                            {% csrf_token %}
-                            <div class="mb-3">
-                                <label for="member" class="form-label">Remove Member</label>
-                                <select class="form-select" id="member" name="member_id">
-                                    {% for member in group.members.all %}
-                                        <option value="{{ member.id }}">{{ member.username }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <button type="submit" class="btn btn-danger">Remove Member</button>
-                        </form>
-                        <hr>
-                        
-                        <form method="POST" action="{% url 'groups:assign_secret_santa' group.id %}" id="assign-secret-santa-form">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-primary" id="assign-button">Assign Secret Santa</button>
-                        </form>
-                        <!-- Display messages with warning class -->
-                        {% if messages %}
-                            <div class="alert-container">
-                                {% for message in messages %}
-                                    <div class="alert alert-warning">
-                                        {{ message }}
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    {% endif %}
-
-                    {% if user in group.members.all %}
-                        <!-- Member Actions: Add Wishlist -->
-                        <hr>
-                        <h6>Add Your Wishlist to the Group</h6>
-                        <form method="POST" action="{% url 'groups:add_wishlist_to_group' group.id %}">
-                            {% csrf_token %}
-                            <div class="mb-3">
-                                <label for="wishlist" class="form-label">Select Wishlist</label>
-                                <select class="form-select" id="wishlist" name="wishlist">
-                                    {% for wishlist in user.wishlists.all %}
-                                        <option value="{{ wishlist.id }}">{{ wishlist.title }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <button type="submit" class="btn btn-success">Add Wishlist to Group</button>
-                        </form>
-                        {% if messages %}
-                            <div class="alert-container">
-                                {% for message in messages %}
-                                    <div class="alert alert-warning">
-                                        {{ message }}
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    
-                        <div class="d-flex justify-content-start mt-3">
-                            <a href="{% url 'wishlists:create_wishlist' %}" class="btn btn-success rounded-pill me-2">
-                                Create New Wishlist
-                            </a>
-                            <a href="{% url "accounts:dashboard" %}" class="btn btn-secondary rounded-pill">
-                                Cancel
-                            </a>
-                        </div>
-                        <hr>
+                        <p class="mb-0">{% for m in members %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                     {% endif %}
                 </div>
             </div>
+
+            {% if is_admin %}
+            <div class="card mb-4" id="admin">
+                <div class="card-header wrap"><h5><i class="fa-solid fa-sleigh" aria-hidden="true"></i> Admin</h5></div>
+                <div class="card-body position-relative">
+                    <img src="{% static 'img/festive/ornament.png' %}" alt="" class="wn-card-art" aria-hidden="true">
+                    {% if not group.names_drawn %}
+                        {% if group.registration_open %}
+                            <p class="small text-muted">You can draw names once sign-ups close{% if group.registration_deadline %} ({{ group.registration_deadline|date:"j M, H:i" }}){% endif %}.</p>
+                            <form method="post" action="{% url 'groups:close_registration' group.id %}" class="mb-3" onsubmit="return confirm('Close sign-ups now? Nobody else will be able to join.')">{% csrf_token %}
+                                <button class="btn btn-outline-danger btn-sm">Close sign-ups now</button>
+                            </form>
+                        {% else %}
+                            <p class="small text-muted mb-2"><i class="fa-solid fa-lock" aria-hidden="true"></i> Sign-ups are closed.</p>
+                            <details class="mb-3">
+                            <summary class="small"><i class="fa-solid fa-lock-open" aria-hidden="true"></i> Open sign-ups again</summary>
+                            <form method="post" action="{% url 'groups:reopen_registration' group.id %}" class="mt-2">{% csrf_token %}
+                                <label class="form-label small" for="reopen-deadline-a">New sign-up deadline</label>
+                                <input type="datetime-local" name="registration_deadline" id="reopen-deadline-a" class="form-control form-control-sm mb-2" required>
+                                <button type="submit" class="btn btn-outline-success btn-sm">Reopen sign-ups</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                        <form method="post" action="{% url 'groups:assign_secret_santa' group.id %}" class="mb-3">{% csrf_token %}
+                            <button type="submit" class="btn btn-primary w-100" {% if not can_draw %}disabled{% endif %}><i class="fa-solid fa-sleigh" aria-hidden="true"></i> Draw names and email everyone</button>
+                            {% if not enough_members %}<div class="form-text">You need at least {{ min_members }} members.</div>{% endif %}
+                        </form>
+                    {% else %}
+                        <p class="small">Names drawn {{ group.drawn_at|date:"j M Y, H:i" }}.</p>
+                        {% if not group.revealed %}
+                            <form method="post" action="{% url 'groups:reveal_santas' group.id %}" class="mb-3" onsubmit="return confirm('Reveal every Santa to the whole group?')">{% csrf_token %}
+                                <button class="btn btn-gold btn-sm"><i class="fa-solid fa-champagne-glasses" aria-hidden="true"></i> Reveal Santas (party day)</button>
+                            </form>
+                        {% endif %}
+                        <details class="mb-3">
+                            <summary class="small">Re-draw names</summary>
+                            <form method="post" action="{% url 'groups:assign_secret_santa' group.id %}" class="mt-2">{% csrf_token %}
+                                <input type="hidden" name="redraw" value="1">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="confirm_redraw" value="yes" id="confirm_redraw">
+                                    <label class="form-check-label small" for="confirm_redraw">Throw away the current draw. Everyone gets a new giftee and a new email.</label>
+                                </div>
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Re-draw</button>
+                            </form>
+                        </details>
+                        <details class="mb-3">
+                            <summary class="small"><i class="fa-solid fa-lock-open" aria-hidden="true"></i> Open sign-ups again</summary>
+                            <form method="post" action="{% url 'groups:reopen_registration' group.id %}" class="mt-2">{% csrf_token %}
+                                <label class="form-label small" for="reopen-deadline-b">New sign-up deadline</label>
+                                <input type="datetime-local" name="registration_deadline" id="reopen-deadline-b" class="form-control form-control-sm mb-2" required>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="confirm_cancel_draw" value="yes" id="confirm_cancel_draw">
+                                    <label class="form-check-label small" for="confirm_cancel_draw">Cancel the current draw. Giftees and chats are cleared, and you draw again after the new deadline.</label>
+                                </div>
+                                <button type="submit" class="btn btn-outline-success btn-sm">Reopen sign-ups</button>
+                            </form>
+                        </details>
+                    {% endif %}
+
+                    <h6 class="display-font mt-3">Don't pair these people</h6>
+                    <ul class="list-unstyled small">
+                        {% for ex in exclusions %}
+                            <li class="d-flex align-items-center">{{ ex.user_a }} <i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i> {{ ex.user_b }}
+                                <form method="post" action="{% url 'groups:delete_exclusion' group.id ex.id %}" class="ms-2">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form></li>
+                        {% empty %}
+                            <li class="text-muted">None. Useful for couples or housemates.</li>
+                        {% endfor %}
+                    </ul>
+                    <form method="post" action="{% url 'groups:add_exclusion' group.id %}" class="row g-2">{% csrf_token %}
+                        <div class="col-5"><select name="user_a" class="form-select form-select-sm">{% for m in members %}<option value="{{ m.id }}">{{ m }}</option>{% endfor %}</select></div>
+                        <div class="col-5"><select name="user_b" class="form-select form-select-sm">{% for m in members %}<option value="{{ m.id }}" {% if forloop.counter == 2 %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+                        <div class="col-2 d-grid"><button class="btn btn-outline-success btn-sm">Add</button></div>
+                    </form>
+                </div>
+            </div>
+            {% elif not group.names_drawn %}
+                <form method="post" action="{% url 'groups:leave_group' group.id %}" onsubmit="return confirm('Leave this group?')">{% csrf_token %}
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Leave group</button>
+                </form>
+            {% endif %}
         </div>
     </div>
 </div>
+{% endblock %}
 
-<!-- JavaScript to trigger confetti after form submission -->
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
-
+{% block script %}
 <script>
-    // Make sure this is defined before calling it
-    function triggerConfetti() {
-        confetti({
-            particleCount: 150,         // Increase the number of particles for a bigger effect
-            spread: 70,                 // Keep the spread wide for a larger display
-            origin: { y: 0.6 },         // Start the confetti slightly lower
-            decay: 0.95,                // Slower fade (particles last longer)
-            duration: 8000,             // Keep confetti visible for 8 seconds (longer duration)
-            gravity: 0.25,              // Lower gravity to slow down the fall
-            scalar: 1.2,                // Keep the size of particles slightly larger
-            startVelocity: 25,          // Slow down the velocity for more controlled fall
-            drift: 0,                   // Keep the confetti moving straight down
-            stagger: 0.05,              // Slight delay for each confetti particle for more randomness
-            zIndex: 9999                // Ensure confetti is on top of other elements
-        });
+    const copyBtn = document.getElementById('copy-link');
+    if (copyBtn) copyBtn.addEventListener('click', () => {
+        const input = document.getElementById('join-url');
+        navigator.clipboard.writeText(input.value).then(() => { copyBtn.textContent = 'Copied!'; setTimeout(() => copyBtn.textContent = 'Copy', 1500); });
+    });
+    const cd = document.getElementById('countdown');
+    if (cd) {
+        const end = new Date(cd.dataset.deadline);
+        const tick = () => {
+            let s = Math.max(0, Math.floor((end - new Date()) / 1000));
+            const d = Math.floor(s / 86400); s %= 86400;
+            const h = Math.floor(s / 3600); s %= 3600;
+            const m = Math.floor(s / 60);
+            cd.textContent = (d ? d + 'd ' : '') + h + 'h ' + m + 'm';
+        };
+        tick(); setInterval(tick, 30000);
     }
-
-    document.getElementById("assign-secret-santa-form").onsubmit = function(event) {
-        event.preventDefault();  // Prevent default submission
-        // Ensure only the admin triggers the event
-        var adminAssigned = {% if user == group.admin %}true{% else %}false{% endif %};
-        if (adminAssigned) {
-            triggerConfetti();  // Trigger confetti
-            var formData = new FormData(this);
-            fetch(this.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                }
-            }).then(response => {
-                if (response.ok) {
-                    console.log('Form submitted successfully');
-                } else {
-                    console.log('Form submission failed');
-                }
-            }).catch(error => {
-                console.log('Error:', error);
-            });
-        } else {
-            alert("Only the admin can assign Secret Santa!");
-        }
-    };
 </script>
-
 {% endblock %}

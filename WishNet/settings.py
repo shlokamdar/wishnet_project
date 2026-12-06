@@ -187,3 +187,6 @@ SESSION_COOKIE_HTTPONLY = True
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# Used to build links in emails sent outside a web request (e.g. reminders).
+SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')

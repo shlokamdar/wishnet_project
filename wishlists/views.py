@@ -1,4 +1,7 @@
+import secrets
+
 from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -26,7 +29,8 @@ def create_wishlist(request):
             item.wishlist = wishlist
             item.save()
 
-            return redirect('wishlists:wishlist_list', user_id=request.user.id)
+            messages.success(request, f"'{wishlist.title}' is in your vault. It's private until you share it.")
+            return redirect('wishlists:wishlist_detail', pk=wishlist.pk)
     else:
         wishlist_form = WishlistForm(user=request.user)
         item_form = WishlistItemForm()
@@ -39,7 +43,39 @@ def create_wishlist(request):
 
 
 @login_required
+def vault(request):
+    """Your own wishlists. Private by default; each can get a secret share link."""
+    wishlists = Wishlist.objects.filter(user=request.user).prefetch_related('items').order_by('-created_at')
+    return render(request, 'wishlists/vault.html', {
+        'wishlists': wishlists,
+        'share_base': request.build_absolute_uri('/wishlists/s/'),
+    })
+
+
+@login_required
+@require_POST
+def toggle_share(request, pk):
+    wishlist = get_object_or_404(Wishlist, pk=pk, user=request.user)
+    if wishlist.share_token:
+        wishlist.share_token = None
+        messages.success(request, f"'{wishlist.title}' is private again. The old link no longer works.")
+    else:
+        wishlist.share_token = secrets.token_urlsafe(16)
+        messages.success(request, f"Share link created for '{wishlist.title}'. Only people with the link can see it.")
+    wishlist.save(update_fields=['share_token'])
+    return redirect(request.POST.get('next') or 'wishlists:vault')
+
+
+def shared_wishlist(request, token):
+    """Read-only view for anyone holding the secret link. No login needed."""
+    wishlist = get_object_or_404(Wishlist.objects.select_related('user'), share_token=token)
+    return render(request, 'wishlists/shared.html', {'wishlist': wishlist, 'items': wishlist.items.all()})
+
+
+@login_required
 def wishlist_list(request, user_id):
+    if int(user_id) == request.user.id:
+        return redirect('wishlists:vault')
     owner = get_object_or_404(get_user_model(), id=user_id)
     wishlists = Wishlist.objects.filter(user=owner)
     is_own_wishlists = request.user.id == owner.id
@@ -141,4 +177,5 @@ def delete_item(request, pk):
 @login_required
 def share_wishlist(request, wishlist_id):
     wishlist = get_viewable_wishlist_or_404(request.user, id=wishlist_id)
-    return render(request, 'wishlists/share_wishlist.html', {'wishlist': wishlist})
+    share_url = request.build_absolute_uri(reverse('wishlists:wishlist_detail', args=[wishlist.id]))
+    return render(request, 'wishlists/share_wishlist.html', {'wishlist': wishlist, 'share_url': share_url})

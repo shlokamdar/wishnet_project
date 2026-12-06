@@ -10,7 +10,9 @@ class CustomUser(AbstractUser):
     pseudoname = models.CharField(max_length=100, blank=True, null=True)
     address = models.CharField(max_length=100, blank=True, null=True)
 
-    # Adjusted related_name here
-    groups = models.ManyToManyField('groups.Group', related_name='user_groups') 
+    @property
+    def display_name(self):
+        return self.first_name or self.username
+
     def __str__(self):
-        return self.username
+        return self.display_name

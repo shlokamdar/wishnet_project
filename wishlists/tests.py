@@ -80,4 +80,43 @@ class WishlistPermissionTests(TestCase):
             'group': other_group.id, 'category': 'other',
             'name': 'x', 'price_range': '0_100', 'url': 'https://e.com',
         })
-        self.assertFalse(Wishlist.objects.filter(title='Sneaky').exists())
+        # The group field is no longer on the form, so the posted group is ignored.
+        self.assertFalse(Wishlist.objects.filter(title='Sneaky').exclude(group=None).exists())
+
+
+class ShareLinkTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user('sowner', 'sowner@example.com', 'pw-Passw0rd!')
+        self.other = User.objects.create_user('sother', 'sother@example.com', 'pw-Passw0rd!')
+        self.wl = Wishlist.objects.create(user=self.owner, title='Birthday')
+        WishlistItem.objects.create(wishlist=self.wl, name='Tea set')
+
+    def test_private_by_default_and_share_link_works_without_login(self):
+        self.assertFalse(self.wl.is_shared)
+        self.client.force_login(self.owner)
+        self.client.post(reverse('wishlists:toggle_share', args=[self.wl.pk]))
+        self.wl.refresh_from_db()
+        self.assertTrue(self.wl.is_shared)
+        self.client.logout()
+        resp = self.client.get(reverse('wishlists:shared_wishlist', args=[self.wl.share_token]))
+        self.assertContains(resp, 'Tea set')
+
+    def test_making_private_kills_old_link(self):
+        self.client.force_login(self.owner)
+        self.client.post(reverse('wishlists:toggle_share', args=[self.wl.pk]))
+        self.wl.refresh_from_db()
+        token = self.wl.share_token
+        self.client.post(reverse('wishlists:toggle_share', args=[self.wl.pk]))
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('wishlists:shared_wishlist', args=[token])).status_code, 404)
+
+    def test_only_owner_can_toggle_and_vault_is_own_lists_only(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(reverse('wishlists:toggle_share', args=[self.wl.pk])).status_code, 404)
+        resp = self.client.get(reverse('wishlists:vault'))
+        self.assertNotContains(resp, 'Birthday')
+
+    def test_text_only_wish_is_enough(self):
+        self.client.force_login(self.owner)
+        self.client.post(reverse('wishlists:create_wishlist'), {'title': 'Xmas', 'category': 'other', 'name': 'Socks'})
+        self.assertTrue(WishlistItem.objects.filter(name='Socks', wishlist__title='Xmas').exists())
