@@ -3,12 +3,9 @@ from django.db import models
 
 class CustomUser(AbstractUser):
     FOOD_CHOICES = [
-        ('veg', 'Vegetarian'),
-        ('nonveg', 'Non-vegetarian'),
-        ('egg', 'Eggetarian'),
-        ('vegan', 'Vegan'),
+        ('veg', 'Veg'),
         ('jain', 'Jain'),
-        ('any', 'No preference'),
+        ('none', 'No food'),
     ]
 
     email = models.EmailField(unique=True)

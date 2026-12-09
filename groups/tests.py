@@ -234,7 +234,7 @@ class FlowTests(TestCase):
         resp = self.client.get(link)
         self.assertContains(resp, 'Sign up and join')
         resp = self.client.post(reverse('accounts:register'), {
-            'first_name': 'Dana', 'email': 'dana@example.com', 'food_preference': 'any',
+            'first_name': 'Dana', 'email': 'dana@example.com', 'food_preference': 'none',
             'password1': 'Snowy-Passw0rd!', 'password2': 'Snowy-Passw0rd!', 'next': link,
         })
         self.assertRedirects(resp, link, target_status_code=302)
@@ -393,7 +393,7 @@ class CsvAndOwnerPanelTests(TestCase):
         resp = self.client.get(reverse('groups:members_csv', args=[self.group.id]))
         self.assertEqual(resp['Content-Type'], 'text/csv; charset=utf-8')
         body = resp.content.decode('utf-8-sig')
-        self.assertIn('Vegetarian', body)
+        self.assertIn('Veg', body)
         self.assertIn('no nuts', body)
         self.assertNotIn('Gives a gift to', body)
 

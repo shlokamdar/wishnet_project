@@ -21,6 +21,6 @@ class SignupFoodTests(TestCase):
                 'password1': 'pw-Passw0rd!x', 'password2': 'pw-Passw0rd!x'}
         resp = self.client.post(url, data)
         self.assertFalse(User.objects.filter(email='zoe@example.com').exists(), "food preference is required")
-        self.client.post(url, {**data, 'food_preference': 'vegan', 'food_notes': 'no soy'})
+        self.client.post(url, {**data, 'food_preference': 'jain', 'food_notes': 'no soy'})
         zoe = User.objects.get(email='zoe@example.com')
-        self.assertEqual((zoe.food_preference, zoe.food_notes), ('vegan', 'no soy'))
+        self.assertEqual((zoe.food_preference, zoe.food_notes), ('jain', 'no soy'))
