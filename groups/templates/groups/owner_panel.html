@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Owner panel · WishNet{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+        <div>
+            <span class="wn-kicker"><i class="fa-solid fa-lock" aria-hidden="true"></i> Only you can see this</span>
+            <h2 class="mb-0">Owner panel</h2>
+            <span class="text-muted">Every group, everyone in it, and who gives to whom.</span>
+        </div>
+        <a href="{% url 'groups:owner_csv' %}" class="btn btn-primary"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Download everything (CSV)</a>
+    </div>
+
+    {% for item in data %}
+        <div class="postcard-card mb-4">
+            <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                <h4 class="mb-0">{{ item.group.name }}</h4>
+                <span class="small text-muted">Organiser {{ item.group.admin }} · code {{ item.group.join_code }} ·
+                    {% if item.group.names_drawn %}drawn {{ item.group.drawn_at|date:"j M Y" }}{% elif item.group.registration_deadline %}reveal {{ item.group.registration_deadline|date:"j M, g:i A" }}{% else %}not drawn{% endif %}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Name</th><th>Email</th><th>Food</th><th>Gives a gift to</th></tr></thead>
+                    <tbody>
+                        {% for row in item.rows %}
+                            <tr>
+                                <td>{{ row.member }}</td>
+                                <td class="small">{{ row.member.email }}</td>
+                                <td class="small">{{ row.member.get_food_preference_display|default:"—" }}{% if row.member.food_notes %} · {{ row.member.food_notes }}{% endif %}</td>
+                                <td>{% if row.gives_to %}<i class="fa-solid fa-gift text-danger" aria-hidden="true"></i> {{ row.gives_to }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% empty %}
+        <p class="wn-empty">No groups yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -28,6 +28,7 @@
                     {% if is_own_profile %}
                         <dl class="wn-dl mb-0">
                             <dt>Email</dt><dd>{{ profile_user.email }}</dd>
+                            <dt>Food</dt><dd>{{ profile_user.get_food_preference_display|default:"Not added" }}{% if profile_user.food_notes %} · {{ profile_user.food_notes }}{% endif %}</dd>
                             <dt>Birthday</dt><dd>{{ profile_user.date_of_birth|date:"j F"|default:"Not added" }}</dd>
                             <dt>Delivery address</dt><dd>{{ profile_user.address|default:"Not added" }}</dd>
                         </dl>

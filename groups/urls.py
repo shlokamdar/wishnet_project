@@ -18,4 +18,7 @@ urlpatterns = [
     path('group/<int:group_id>/exclusions/add/', views.add_exclusion, name='add_exclusion'),
     path('group/<int:group_id>/exclusions/<int:exclusion_id>/delete/', views.delete_exclusion, name='delete_exclusion'),
     path('group/<int:group_id>/assign_secret_santa/', views.assign_secret_santa, name='assign_secret_santa'),
+    path('group/<int:group_id>/members.csv', views.members_csv, name='members_csv'),
+    path('owner/', views.owner_panel, name='owner_panel'),
+    path('owner/all.csv', views.owner_csv, name='owner_csv'),
 ]

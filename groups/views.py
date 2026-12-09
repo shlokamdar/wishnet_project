@@ -297,3 +297,72 @@ def assign_secret_santa(request, group_id):
     messages.success(request, f"Names {verb}! Everyone can open the group now to see who they're gifting.",
                      extra_tags='draw')
     return redirect('groups:group_detail', group_id=group.id)
+
+
+# ---------------------------------------------------------------- CSV + site owner panel
+
+def _csv_response(filename, header, rows):
+    import csv
+    from django.http import HttpResponse
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response.write('﻿')  # so Excel opens names with accents correctly
+    writer = csv.writer(response)
+    writer.writerow(header)
+    writer.writerows(rows)
+    return response
+
+
+def _safe(value):
+    """Stop spreadsheet apps from treating a typed value as a formula."""
+    value = str(value or '')
+    return "'" + value if value[:1] in ('=', '+', '-', '@') else value
+
+
+@login_required
+def members_csv(request, group_id):
+    """Organiser download: everyone in the group with their food preferences. No assignments."""
+    group = _admin_group(request, group_id)
+    rows = [
+        [_safe(m.display_name), _safe(m.email), m.get_food_preference_display(), _safe(m.food_notes),
+         timezone.localtime(m.date_joined).strftime('%Y-%m-%d')]
+        for m in group.members.order_by('first_name', 'username')
+    ]
+    slug = ''.join(ch if ch.isalnum() else '-' for ch in group.name).strip('-')[:40] or 'group'
+    return _csv_response(f'{slug}-members.csv', ['Name', 'Email', 'Food preference', 'Food notes', 'Signed up'], rows)
+
+
+def _site_owner(request):
+    if not (request.user.is_authenticated and request.user.is_superuser):
+        raise Http404
+    return request.user
+
+
+@login_required
+def owner_panel(request):
+    """Site owner only: every group, every member, and who gives to whom."""
+    _site_owner(request)
+    groups = Group.objects.select_related('admin').prefetch_related('members').order_by('-created_at')
+    giving = {}
+    for a in Assignment.objects.select_related('giver', 'receiver'):
+        giving[(a.group_id, a.giver_id)] = a.receiver
+    data = [{
+        'group': g,
+        'rows': [{'member': m, 'gives_to': giving.get((g.id, m.id))}
+                 for m in sorted(g.members.all(), key=lambda u: u.display_name.lower())],
+    } for g in groups]
+    return render(request, 'groups/owner_panel.html', {'data': data})
+
+
+@login_required
+def owner_csv(request):
+    _site_owner(request)
+    giving = {(a.group_id, a.giver_id): a.receiver for a in Assignment.objects.select_related('receiver')}
+    rows = []
+    for g in Group.objects.prefetch_related('members').order_by('name'):
+        for m in sorted(g.members.all(), key=lambda u: u.display_name.lower()):
+            r = giving.get((g.id, m.id))
+            rows.append([_safe(g.name), _safe(m.display_name), _safe(m.email), m.get_food_preference_display(),
+                         _safe(m.food_notes), _safe(r.display_name) if r else ''])
+    return _csv_response('wishnet-all-assignments.csv',
+                         ['Group', 'Name', 'Email', 'Food preference', 'Food notes', 'Gives a gift to'], rows)

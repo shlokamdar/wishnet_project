@@ -7,7 +7,7 @@
         <div class="card-header wrap"><h5><i class="fa-solid fa-gift" aria-hidden="true"></i> Create your account</h5></div>
         <div class="card-body position-relative">
             <img src="{% static 'img/festive/gift-bag.png' %}" alt="" class="wn-card-art" style="width:52px" aria-hidden="true">
-            <p class="text-muted">Just your name, email and a password. You can add the rest later.</p>
+            <p class="text-muted">Your name, email, what you eat, and a password. You can add the rest later.</p>
             <form method="post" novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ next }}">

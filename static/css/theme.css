@@ -102,7 +102,8 @@ main, nav, footer { position: relative; z-index: 1; }
 .wn-nav .navbar-toggler { border-color: var(--line); }
 .wn-nav .navbar-toggler-icon { filter: none; }
 .wn-logo { max-width: 180px; height: auto; }
-.wn-credit { font-size: .78rem; opacity: .75; }
+.wn-credit { font-size: .72rem; opacity: .5; letter-spacing: .02em; }
+.wn-credit .fa-heart { font-size: .65rem; }
 .wn-credit a { color: var(--gold); }
 
 /* Home hero: the original reindeer video, same as before */

@@ -234,7 +234,7 @@ class FlowTests(TestCase):
         resp = self.client.get(link)
         self.assertContains(resp, 'Sign up and join')
         resp = self.client.post(reverse('accounts:register'), {
-            'first_name': 'Dana', 'email': 'dana@example.com',
+            'first_name': 'Dana', 'email': 'dana@example.com', 'food_preference': 'any',
             'password1': 'Snowy-Passw0rd!', 'password2': 'Snowy-Passw0rd!', 'next': link,
         })
         self.assertRedirects(resp, link, target_status_code=302)
@@ -377,3 +377,46 @@ class ReopenTests(TestCase):
     def test_only_admin_can_reopen(self):
         self.client.force_login(self.alice)
         self.assertEqual(self.client.post(self.url, {'registration_deadline': self.new_deadline}).status_code, 404)
+
+
+class CsvAndOwnerPanelTests(TestCase):
+    def setUp(self):
+        self.admin, self.alice, self.bob = make_users('c', 3)
+        self.alice.food_preference, self.alice.food_notes = 'veg', 'no nuts'
+        self.alice.save()
+        self.group = Group.objects.create(name='Office', admin=self.admin, budget_limit=500)
+        self.group.members.add(self.admin, self.alice, self.bob)
+        draw_names(self.group)
+
+    def test_organiser_downloads_names_and_food_but_not_assignments(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse('groups:members_csv', args=[self.group.id]))
+        self.assertEqual(resp['Content-Type'], 'text/csv; charset=utf-8')
+        body = resp.content.decode('utf-8-sig')
+        self.assertIn('Vegetarian', body)
+        self.assertIn('no nuts', body)
+        self.assertNotIn('Gives a gift to', body)
+
+    def test_members_cannot_download_csv(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get(reverse('groups:members_csv', args=[self.group.id])).status_code, 404)
+
+    def test_owner_panel_only_for_superuser(self):
+        self.client.force_login(self.admin)  # a group organiser is not the site owner
+        self.assertEqual(self.client.get(reverse('groups:owner_panel')).status_code, 404)
+        self.assertEqual(self.client.get(reverse('groups:owner_csv')).status_code, 404)
+
+        owner = User.objects.create_superuser('owner', 'owner@example.com', 'pw-Passw0rd!')
+        self.client.force_login(owner)
+        page = self.client.get(reverse('groups:owner_panel'))
+        self.assertContains(page, 'Office')
+        self.assertContains(page, str(giftee_for(self.group, self.alice)))
+        rows = self.client.get(reverse('groups:owner_csv')).content.decode('utf-8-sig').strip().splitlines()
+        self.assertEqual(len(rows), 4)  # header + 3 members, each with who they gift
+
+    def test_formula_like_names_are_neutralised(self):
+        self.bob.first_name = '=HYPERLINK("x")'
+        self.bob.save()
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse('groups:members_csv', args=[self.group.id])).content.decode('utf-8-sig')
+        self.assertIn("'=HYPERLINK", body)

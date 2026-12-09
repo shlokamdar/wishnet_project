@@ -7,15 +7,23 @@ class CustomUserCreationForm(UserCreationForm):
 
     class Meta:
         model = CustomUser
-        fields = ['first_name', 'email']
-        labels = {'first_name': 'Your name', 'email': 'Email'}
+        fields = ['first_name', 'email', 'food_preference', 'food_notes']
+        labels = {
+            'first_name': 'Your name', 'email': 'Email',
+            'food_preference': 'Food preference', 'food_notes': 'Allergies or food notes (optional)',
+        }
+        widgets = {'food_notes': forms.TextInput(attrs={'placeholder': 'e.g. no nuts, no mushrooms'})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['first_name'].required = True
         self.fields['email'].required = True
+        self.fields['food_preference'].required = True
+        self.fields['food_preference'].choices = [('', 'Choose one')] + CustomUser.FOOD_CHOICES
+        self.fields['food_notes'].help_text = ''
         for field in self.fields.values():
-            field.widget.attrs.setdefault('class', 'form-control')
+            css = 'form-select' if isinstance(field.widget, forms.Select) else 'form-control'
+            field.widget.attrs.setdefault('class', css)
 
     def clean_email(self):
         email = self.cleaned_data.get('email', '').strip().lower()
@@ -34,9 +42,9 @@ class CustomUserCreationForm(UserCreationForm):
 class EditProfileForm(forms.ModelForm):
     class Meta:
         model = CustomUser
-        fields = ['first_name', 'profile_picture', 'bio', 'date_of_birth', 'address']
+        fields = ['first_name', 'food_preference', 'food_notes', 'profile_picture', 'bio', 'date_of_birth', 'address']
         labels = {
-            'first_name': 'Your name', 'profile_picture': 'Photo', 'bio': 'A little about you',
+            'first_name': 'Your name', 'food_preference': 'Food preference', 'food_notes': 'Allergies or food notes', 'profile_picture': 'Photo', 'bio': 'A little about you',
             'date_of_birth': 'Birthday', 'address': 'Delivery address (only you see this)',
         }
         widgets = {
@@ -49,4 +57,5 @@ class EditProfileForm(forms.ModelForm):
         self.fields['first_name'].required = True
         for name, field in self.fields.items():
             if name != 'profile_picture':
-                field.widget.attrs.setdefault('class', 'form-control')
+                css = 'form-select' if isinstance(field.widget, forms.Select) else 'form-control'
+                field.widget.attrs.setdefault('class', css)

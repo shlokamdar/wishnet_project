@@ -32,6 +32,7 @@
                         <li class="nav-item"><a class="nav-link {% if '/wishlists' in request.path %}active{% endif %}" href="{% url 'wishlists:vault' %}">My wishlists</a></li>
                         <li class="nav-item"><a class="nav-link" href="{% url 'groups:create_group' %}">Start a group</a></li>
                         <li class="nav-item"><a class="nav-link" href="{% url 'groups:join_group' %}">Join with a code</a></li>
+                        {% if user.is_superuser %}<li class="nav-item"><a class="nav-link" href="{% url 'groups:owner_panel' %}"><i class="fa-solid fa-lock" aria-hidden="true"></i> Owner</a></li>{% endif %}
                         <li class="nav-item"><a class="nav-link" href="{% url 'accounts:view_profile' user.id %}">{{ user }}</a></li>
                         <li class="nav-item"><a class="btn btn-gold btn-sm ms-md-2" href="{% url 'accounts:logout' %}">Log out</a></li>
                     {% else %}
@@ -69,12 +70,12 @@
                     <img src="{% static 'media/WishNet.png' %}" alt="" width="36" height="36" aria-hidden="true">
                     <div>
                         <strong class="text-white">WishNet</strong><br>
-                        <span>Made with <i class="fa-solid fa-heart text-danger" aria-hidden="true"></i> by <strong class="text-white">Shloka Kamdar</strong></span>
+                        <span>Secret Santa, made easy</span>
                     </div>
                 </div>
                 <span><i class="fa-solid fa-tree" aria-hidden="true"></i> Draw names · <i class="fa-solid fa-gift" aria-hidden="true"></i> Share wishes · <i class="fa-solid fa-user-secret" aria-hidden="true"></i> Keep the secret</span>
             </div>
-            <p class="wn-credit mb-0 mt-3">&copy; {% now "Y" %} Shloka Kamdar</p>
+            <p class="wn-credit mb-0 mt-3">&copy; {% now "Y" %} WishNet · made with <i class="fa-solid fa-heart" aria-hidden="true"></i> by Shloka Kamdar</p>
         </div>
     </footer>
     {% endblock footer %}

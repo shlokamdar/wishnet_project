@@ -133,7 +133,8 @@
                     <ul class="list-unstyled mb-0">
                         {% for row in tracker %}
                             <li class="d-flex align-items-center gap-2 mb-1">
-                                <span class="me-auto">{{ row.user }}{% if row.user == group.admin %} <span class="text-muted small">(organiser)</span>{% endif %}</span>
+                                <span class="me-auto">{{ row.user }}{% if row.user == group.admin %} <span class="text-muted small">(organiser)</span>{% endif %}
+                                    <span class="d-block small text-muted">{% if row.user.food_preference %}<i class="fa-solid fa-utensils" aria-hidden="true"></i> {{ row.user.get_food_preference_display }}{% if row.user.food_notes %} · {{ row.user.food_notes }}{% endif %}{% else %}No food preference yet{% endif %}</span></span>
                                 {% if row.has_wishes %}<span class="badge text-bg-success">wishes added</span>{% else %}<span class="badge text-bg-warning">no wishes yet</span>{% endif %}
                                 {% if not group.names_drawn and row.user != group.admin %}
                                     <form method="post" action="{% url 'groups:remove_member' group.id %}" onsubmit="return confirm('Remove {{ row.user|escapejs }} from the group?')">{% csrf_token %}
@@ -144,6 +145,8 @@
                             </li>
                         {% endfor %}
                     </ul>
+                    <a href="{% url 'groups:members_csv' group.id %}" class="btn btn-outline-success btn-sm mt-3"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Download list (CSV)</a>
+                    <div class="form-text">Names, emails and food preferences. Doesn't include who's gifting whom.</div>
                 {% else %}
                     <p class="mb-0">{% for m in members %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                 {% endif %}
