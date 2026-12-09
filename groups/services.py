@@ -63,9 +63,13 @@ def draw_names(group, *, redraw=False):
             for i, giver in enumerate(members)
         ])
 
-        group.drawn_at = timezone.now()
-        group.revealed_at = None
-        group.save(update_fields=['drawn_at', 'revealed_at', 'updated_at'])
+        now = timezone.now()
+        group.drawn_at = now
+        fields = ['drawn_at', 'updated_at']
+        if group.registration_deadline is None or group.registration_deadline > now:
+            group.registration_deadline = now  # drawing closes sign-ups
+            fields.append('registration_deadline')
+        group.save(update_fields=fields)
     return assignments
 
 
@@ -77,12 +81,42 @@ def giftee_for(group, user):
     return assignment.receiver if assignment else None
 
 
-def santa_assignment_for(group, user):
-    """The assignment where `user` is the receiver. Use only for the chat, never to show a name."""
-    return Assignment.objects.filter(group=group, receiver=user).first()
-
-
 def members_without_wishes(group):
     from .models import Wish
     with_wishes = Wish.objects.filter(entry__group=group).values('entry__user_id')
     return group.members.exclude(id__in=with_wishes)
+
+
+def draw_if_due(group):
+    """Draw automatically once the reveal time has passed, so nobody has to wait for the admin.
+
+    Returns True if names are drawn (now or before). Fails quietly if the group can't be drawn yet
+    (for example, fewer than 3 members); the admin sees why on the group page.
+    """
+    if group.names_drawn:
+        return True
+    if group.registration_deadline is None or group.registration_deadline > timezone.now():
+        return False
+    try:
+        draw_names(group)
+    except DrawError:
+        return False
+    group.refresh_from_db()
+    return True
+
+
+# Tap-to-add starters shown under the "love" and "please avoid" boxes.
+LIKE_PROMPTS = [
+    "I'd love anything to do with …",
+    "My favourite colours are …",
+    "My size is … (tops) and … (shoes)",
+    "I'm into … these days",
+    "I'd never say no to …",
+]
+DISLIKE_PROMPTS = [
+    "I'm allergic to …",
+    "Not a fan of the colour …",
+    "Please no …",
+    "I already have …",
+    "I don't drink / eat …",
+]

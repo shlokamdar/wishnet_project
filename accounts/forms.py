@@ -31,22 +31,22 @@ class CustomUserCreationForm(UserCreationForm):
         return user
 
 
-class LoginForm(forms.Form):
-    username = forms.CharField(max_length=255)
-    password = forms.CharField(widget=forms.PasswordInput)
-
-
-class PasswordResetEmailForm(forms.Form):
-    # No existence check here: telling visitors "no user found" would reveal
-    # which emails have accounts.
-    email = forms.EmailField(label="Email Address", max_length=255)
-
-
 class EditProfileForm(forms.ModelForm):
     class Meta:
         model = CustomUser
-        fields = ['username', 'email', 'profile_picture', 'bio', 'date_of_birth', 'pseudoname', 'address']
+        fields = ['first_name', 'profile_picture', 'bio', 'date_of_birth', 'address']
+        labels = {
+            'first_name': 'Your name', 'profile_picture': 'Photo', 'bio': 'A little about you',
+            'date_of_birth': 'Birthday', 'address': 'Delivery address (only you see this)',
+        }
         widgets = {
-            'bio': forms.Textarea(attrs={'rows': 3, 'cols': 30}),
-        } 
+            'bio': forms.Textarea(attrs={'rows': 3}),
+            'date_of_birth': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+        }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['first_name'].required = True
+        for name, field in self.fields.items():
+            if name != 'profile_picture':
+                field.widget.attrs.setdefault('class', 'form-control')

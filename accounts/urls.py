@@ -10,12 +10,9 @@ urlpatterns = [
     path('register/', views.register, name='register'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.custom_logout, name='logout'),
-    path('login/forgot_password/', views.forgot_password, name='forgot_password'),
-    path('verify_otp/', views.verify_otp, name="verify_otp"),
-    path('reset_password/', views.reset_password, name='reset_password'),
     path('dashboard/', views.dashboard, name='dashboard'),  # Ensure the trailing slash is present
+    path('view_profile/<int:user_id>/', views.view_profile, name='view_profile'),
     path('edit-profile/', views.edit_profile, name='edit_profile'),
-    path('view_profile/<int:user_id>/', views.view_profile, name='view_profile'),  # Profile page
 ]
 
 if settings.DEBUG:

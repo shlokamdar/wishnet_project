@@ -1,64 +1,53 @@
-{% extends 'dashboard_base.html' %}
-
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ wishlist.title }} · WishNet{% endblock %}
 {% block content %}
-<div class="container mt-5">
-    <!-- Wishlist Details -->
-    <div class="d-flex justify-content-between align-items-center">
-        <h2>{{ wishlist.title }}</h2>
-        {% if wishlist.user == user %}
-            <a href="{% url 'wishlists:edit_wishlist' wishlist.id %}" class="btn btn-primary">Edit Wishlist</a>
+<div class="container py-4" style="max-width:820px">
+    <a href="{% url 'wishlists:vault' %}" class="small"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My wishlist vault</a>
+    <div class="postcard-card mt-2">
+        <div class="postcard-stamp" aria-hidden="true"><img src="{% static 'img/festive/ornament.png' %}" alt=""></div>
+        <span class="wn-kicker">{% if wishlist.is_shared %}<i class="fa-solid fa-link" aria-hidden="true"></i> Shared by link{% else %}<i class="fa-solid fa-lock" aria-hidden="true"></i> Private{% endif %}</span>
+        <h2 class="mb-1">{{ wishlist.title }}</h2>
+        {% if wishlist.description %}<p class="text-muted">{{ wishlist.description|linebreaksbr }}</p>{% endif %}
+
+        <ul class="list-unstyled mt-3">
+            {% for item in items %}
+                <li class="wn-wish-row">
+                    <div>
+                        <strong>{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</strong>
+                        {% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if item.price_range %}<span class="badge bg-info">₹{{ item.get_price_range_display }}</span>{% endif %}
+                        <a href="{% url 'wishlists:edit_item' item.id %}" class="btn btn-sm btn-link" aria-label="Edit"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                        <form action="{% url 'wishlists:delete_item' pk=item.id %}" method="post">{% csrf_token %}
+                            <button class="btn btn-sm btn-link text-danger" aria-label="Delete"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="wn-empty">No wishes yet.</li>
+            {% endfor %}
+        </ul>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <a href="{% url 'wishlists:add_item' wishlist_id=wishlist.id %}" class="btn btn-success btn-sm"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add a wish</a>
+            <a href="{% url 'wishlists:edit_wishlist' wishlist.id %}" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</a>
+            <form method="post" action="{% url 'wishlists:toggle_share' wishlist.pk %}">{% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'wishlists:wishlist_detail' wishlist.pk %}">
+                {% if wishlist.is_shared %}
+                    <button class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-lock" aria-hidden="true"></i> Make private</button>
+                {% else %}
+                    <button class="btn btn-gold btn-sm"><i class="fa-solid fa-link" aria-hidden="true"></i> Create share link</button>
+                {% endif %}
+            </form>
+        </div>
+        {% if share_url %}
+            <div class="input-group input-group-sm mt-3">
+                <input class="form-control" value="{{ share_url }}" readonly aria-label="Share link">
+                <button class="btn btn-success" type="button" onclick="navigator.clipboard.writeText('{{ share_url|escapejs }}');this.textContent='Copied'">Copy</button>
+            </div>
         {% endif %}
     </div>
-    <p>{{ wishlist.description }}</p>
-    <p><strong>Visibility:</strong> {{ wishlist.get_visibility_display }}</p>
-    <p><strong>Group:</strong> {{ wishlist.group }}</p>
-    <p><strong>Created At:</strong> {{ wishlist.created_at }}</p>
-
-    <!-- Category Badge with Color -->
-    {% if wishlist.category %}
-        <span class="badge" style="background-color: {{ wishlist.get_color_code }}">
-            {{ wishlist.category|capfirst }}
-        </span>
-    {% endif %}
-
-    <!-- Wishlist Items -->
-    <h3 class="mt-4">Items in Wishlist</h3>
-    <div class="row">
-        {% for item in items %}
-            <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4">
-                <div class="card h-100 d-flex flex-column">
-                    {% if item.image %}
-                        <img src="{{ item.image.url }}" class="card-img-top" alt="{{ item.name }}">
-                    {% endif %}
-                    <div class="card-body d-flex flex-column">
-                        <h5 class="card-title text-truncate" title="{{ item.name }}">{{ item.name }}</h5>
-                        <p class="card-text text-truncate" title="{{ item.description }}">{{ item.description }}</p>
-                        <p><strong>Price Range:</strong> {{ item.get_price_range_display }}</p>
-                        <p><strong>URL:</strong> <a href="{{ item.url }}" target="_blank" class="text-truncate d-inline-block" style="max-width: 100%;" title="{{ item.url }}">{{ item.url }}</a></p>
-                        <p><strong>Bought:</strong> {{ item.bought|yesno:"Yes,No" }}</p>
-                        <div class="mt-auto d-flex justify-content-between">
-                            {% if wishlist.user == user %}
-                                <a href="{% url 'wishlists:edit_item' item.id %}" class="btn btn-secondary btn-sm">Edit</a>
-                                <form action="{% url 'wishlists:delete_item' pk=item.id %}" method="post" class="d-inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                </form>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        {% empty %}
-            <p>No items have been added to this wishlist yet.</p>
-        {% endfor %}
-    </div>
-
-    <!-- Add Item and Share Wishlist Buttons (Visible only for the wishlist owner) -->
-    {% if wishlist.user == user %}
-        <a href="{% url 'wishlists:vault' %}" class="btn btn-primary mt-4">{% if wishlist.is_shared %}Manage share link{% else %}Share from my vault{% endif %}</a>
-        <a href="{% url 'wishlists:add_item' wishlist_id=wishlist.id %}" class="btn btn-primary mt-4">Add Item</a>
-    {% endif %}
-    
-    
 </div>
 {% endblock %}

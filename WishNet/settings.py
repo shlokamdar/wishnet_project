@@ -53,6 +53,7 @@ if not SECRET_KEY:
         raise RuntimeError('Set DJANGO_SECRET_KEY (see .env.example).')
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h not in ('localhost', '127.0.0.1')]
 
 
 # Application definition
@@ -68,7 +69,6 @@ INSTALLED_APPS = [
     #my apps
     'accounts', #for user authetication and profile
     'groups' , #for groups
-    'friendship', #for friendship 
     'wishlists', #for wishlists
 ]
 
@@ -149,10 +149,11 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [
-    BASE_DIR / 'static', 
+    BASE_DIR / 'static',
 ]
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # `collectstatic` copies everything here for the web server
 
 #Media settings
 MEDIA_URL = '/media/'
@@ -165,28 +166,17 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = 'accounts.CustomUser'
 
-LOGIN_REDIRECT_URL = 'dashboard'
+LOGIN_URL = 'accounts:login'
+LOGIN_REDIRECT_URL = 'accounts:dashboard'
 
 
-# Email. Credentials come from the environment, never from this file.
-# Without EMAIL_HOST_PASSWORD, emails are printed to the console instead of sent.
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', True)
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-EMAIL_BACKEND = os.environ.get(
-    'EMAIL_BACKEND',
-    'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST_PASSWORD
-    else 'django.core.mail.backends.console.EmailBackend',
-)
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', f'WishNet <{EMAIL_HOST_USER or "noreply@wishnet.local"}>')
+# WishNet sends no email. Anything that tries is printed to the server log instead.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # Cookie hardening outside local development.
 SESSION_COOKIE_HTTPONLY = True
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# Used to build links in emails sent outside a web request (e.g. reminders).
-SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')

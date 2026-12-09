@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from friendship.models import FriendRequest
 from groups.models import Group
 
 from .models import Wishlist, WishlistItem
@@ -54,23 +53,6 @@ class WishlistPermissionTests(TestCase):
         self.assertEqual(self.client.get(reverse('wishlists:wishlist_detail', args=[self.wishlist.id])).status_code, 200)
         self.client.post(reverse('wishlists:delete_item', args=[self.item.id]))
         self.assertFalse(WishlistItem.objects.filter(id=self.item.id).exists())
-
-    def test_friend_sees_public_list_but_not_private(self):
-        FriendRequest.objects.create(from_user=self.owner, to_user=self.stranger, status=FriendRequest.ACCEPTED)
-        self.login(self.stranger)
-        url = reverse('wishlists:wishlist_detail', args=[self.wishlist.id])
-        self.assertEqual(self.client.get(url).status_code, 404)
-        self.wishlist.visibility = 'public'
-        self.wishlist.save()
-        self.assertEqual(self.client.get(url).status_code, 200)
-
-    def test_group_member_sees_list_added_to_group(self):
-        group = Group.objects.create(name='Office', admin=self.owner, budget_limit=1000)
-        group.members.add(self.owner, self.stranger)
-        group.wishlists.add(self.wishlist)
-        self.login(self.stranger)
-        resp = self.client.get(reverse('wishlists:wishlist_detail', args=[self.wishlist.id]))
-        self.assertEqual(resp.status_code, 200)
 
     def test_cannot_attach_wishlist_to_a_group_you_are_not_in(self):
         other_group = Group.objects.create(name='Not mine', admin=self.stranger)

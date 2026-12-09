@@ -28,12 +28,9 @@ class Group(models.Model):
 
     # Members can join until this moment; the admin draws names after it.
     registration_deadline = models.DateTimeField(null=True, blank=True)
-    reminder_sent_at = models.DateTimeField(null=True, blank=True)
 
     # Set when the admin draws names; membership is frozen from then on.
     drawn_at = models.DateTimeField(null=True, blank=True)
-    # Set when the admin reveals who everyone's Santa was.
-    revealed_at = models.DateTimeField(null=True, blank=True)
 
     # Join code for group invitations (older groups have 6 characters)
     join_code = models.CharField(max_length=8, unique=True, blank=True, editable=False)
@@ -52,10 +49,6 @@ class Group(models.Model):
         if self.names_drawn:
             return False
         return self.registration_deadline is None or timezone.now() < self.registration_deadline
-
-    @property
-    def revealed(self):
-        return self.revealed_at is not None
 
     def save(self, *args, **kwargs):
         """Generate a unique join code on first save."""
@@ -82,8 +75,6 @@ class Assignment(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='giftee_assignments',
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    gift_sent = models.BooleanField(default=False)
-    gift_received = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
@@ -111,7 +102,11 @@ class Membership(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='group_entries')
     preferences = models.TextField(
         blank=True,
-        help_text="Likes, dislikes, sizes, allergies — anything that helps your Santa.",
+        help_text="Things you love: colours, hobbies, sizes.",
+    )
+    dislikes = models.TextField(
+        blank=True,
+        help_text="Things your Santa should avoid: allergies, colours, things you already have.",
     )
 
     class Meta:
@@ -144,15 +139,3 @@ class Exclusion(models.Model):
             models.CheckConstraint(condition=~models.Q(user_a=models.F('user_b')), name='exclusion_needs_two_people'),
         ]
 
-
-class Message(models.Model):
-    """Anonymous chat between a Santa (giver) and their giftee, tied to one assignment."""
-
-    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='messages')
-    from_santa = models.BooleanField()
-    text = models.TextField(max_length=1000)
-    created_at = models.DateTimeField(default=timezone.now)
-    read_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ['created_at', 'id']

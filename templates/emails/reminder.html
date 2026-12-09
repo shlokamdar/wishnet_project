@@ -1,7 +1,0 @@
-{% extends "emails/_layout.html" %}
-{% block body %}
-<p>Hi {{ user }},</p>
-<p>Your Secret Santa in <strong>{{ group.name }}</strong> will want some ideas! You haven't added any wishes yet.</p>
-{% if group.registration_deadline %}<p>Names are drawn after <strong>{{ group.registration_deadline|date:"j M Y, H:i" }}</strong>.</p>{% endif %}
-<p><a href="{{ group_url }}" style="background:#B3122E;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;display:inline-block">Add my wishes</a></p>
-{% endblock %}

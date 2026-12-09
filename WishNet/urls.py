@@ -10,7 +10,6 @@ urlpatterns = [
     path('', accounts_views.index, name='index'),  # Map the root URL to the index view
     path('join/<str:code>/', group_views.join_link, name='join_link'),
     path('accounts/', include('accounts.urls', namespace='accounts')),
-    path('friendship/', include('friendship.urls', namespace='friendship')),
     path('groups/', include('groups.urls', namespace='groups')),  
     path('wishlists/', include('wishlists.urls', namespace='wishlists')),  
 ]

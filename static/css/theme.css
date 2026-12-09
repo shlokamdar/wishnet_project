@@ -22,7 +22,7 @@
   --bs-link-hover-color-rgb: 142, 14, 36;
 }
 
-body { background: var(--snow); color: var(--ink); font-family: var(--font-body); min-height: 100vh; display: flex; flex-direction: column; }
+body { color: var(--ink); font-family: var(--font-body); min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; }
 h1, h2, h3, h4, .display-font { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; color: var(--pine); }
 .text-muted { color: var(--muted) !important; }
@@ -247,3 +247,51 @@ h5 .fa-solid, h2 .fa-solid, .btn .fa-solid { margin-right: .35rem; }
 .wn-dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; }
 .wn-dl dt { color: var(--muted); font-weight: 600; font-size: .9rem; }
 .wn-dl dd { margin: 0; }
+
+/* ---- Home + postcards ---- */
+body {
+  background-color: #F6EFE3;
+  background-image:
+    radial-gradient(rgba(15,61,46,.035) 1px, transparent 1px),
+    radial-gradient(rgba(179,18,46,.03) 1px, transparent 1px);
+  background-size: 22px 22px, 31px 31px;
+  background-position: 0 0, 11px 15px;
+}
+.wn-kicker { display: inline-flex; align-items: center; gap: .35rem; }
+
+/* Every main box is a postcard: cream paper, airmail stripe, a stamp in the corner. */
+.postcard-card {
+  position: relative; background: #FFFDF8; color: var(--ink);
+  border-radius: 6px; padding: 1.6rem 1.6rem 1.4rem;
+  box-shadow: 0 10px 28px rgba(15,61,46,.10), 0 1px 3px rgba(0,0,0,.06);
+  border: 1px solid #EADFCB;
+}
+.postcard-card::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; border-radius: 6px 6px 0 0;
+  background: repeating-linear-gradient(135deg, var(--berry) 0 14px, #FFFDF8 14px 22px, var(--pine) 22px 36px, #FFFDF8 36px 44px);
+}
+.postcard-card h2, .postcard-card h3, .postcard-card h4 { color: var(--pine); }
+.postcard-link { text-decoration: none; transition: transform .2s ease, box-shadow .2s ease; }
+.postcard-link:hover { transform: translateY(-3px) rotate(-.4deg); box-shadow: 0 16px 34px rgba(15,61,46,.16); color: var(--ink); }
+.postcard-stamp {
+  position: absolute; top: 1.1rem; right: 1.1rem; width: 64px; height: 76px; padding: 5px;
+  background: #fff; border: 2px dashed #D8CDB8; transform: rotate(4deg); box-shadow: 0 1px 4px rgba(0,0,0,.1);
+}
+.postcard-stamp.small-stamp { width: 48px; height: 58px; padding: 4px; }
+.postcard-stamp img { width: 100%; height: 100%; object-fit: contain; background: #F3ECDF; padding: 4px; }
+.postcard-card > p:first-of-type, .postcard-card > .wn-kicker + * { padding-right: 70px; }
+.postcard-to { font-family: 'Dancing Script', cursive; font-size: clamp(2.2rem, 6vw, 3rem); color: var(--berry) !important; border-bottom: 1.5px solid #CFC5B3; display: inline-block; padding: 0 1rem .1rem 0; margin-bottom: .75rem; }
+.postcard-reveal { background-image: repeating-linear-gradient(transparent 0 2.15rem, rgba(15,61,46,.04) 2.15rem 2.2rem); }
+.postcard-wait h3 { font-family: var(--font-display); padding-right: 72px; }
+.postcard-reveal .postcard-to { margin-right: 72px; }
+.postcard-note { border-left: 3px solid var(--gold); background: #FBF5EA; padding: .6rem .8rem; border-radius: 0 8px 8px 0; margin-bottom: .6rem; }
+.postcard-note span { display: block; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .15rem; }
+.postcard-note.love span { color: var(--berry); }
+.postcard-note.avoid { border-left-color: var(--pine); }
+.postcard-note.avoid span { color: var(--pine); }
+.wn-hand-lg { font-family: 'Dancing Script', cursive; font-weight: 700; font-size: 1.6rem; color: var(--pine); }
+
+/* Tap-to-add prompt chips */
+.wn-prompts { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.wn-chip { border: 1px dashed #CDBF9F; background: #FBF5EA; color: var(--ink); border-radius: 999px; padding: .2rem .65rem; font-size: .78rem; cursor: pointer; transition: background .15s, border-color .15s; }
+.wn-chip:hover, .wn-chip:focus-visible { background: #fff; border-color: var(--berry); color: var(--berry); outline: none; }

@@ -11,7 +11,7 @@ class GroupForm(forms.ModelForm):
         labels = {
             'name': 'Group name',
             'budget_limit': 'Gift budget (₹)',
-            'registration_deadline': 'Sign-up deadline',
+            'registration_deadline': 'Reveal day and time',
             'group_members_limit': 'Maximum members',
         }
         widgets = {
@@ -38,15 +38,23 @@ class GroupForm(forms.ModelForm):
         return limit
 
 
-class PreferencesForm(forms.ModelForm):
+class LikesForm(forms.ModelForm):
+    """What a member loves and what their Santa should avoid."""
+
     class Meta:
         model = Membership
-        fields = ['preferences']
-        labels = {'preferences': 'Gift preferences'}
-        widgets = {'preferences': forms.Textarea(attrs={
-            'rows': 3, 'class': 'form-control',
-            'placeholder': 'e.g. Loves tea and fantasy books. Size M. No chocolate (allergy).',
-        })}
+        fields = ['preferences', 'dislikes']
+        labels = {'preferences': 'Things I love', 'dislikes': 'Please avoid'}
+        widgets = {
+            'preferences': forms.Textarea(attrs={
+                'rows': 3, 'class': 'form-control',
+                'placeholder': 'e.g. Loves tea, fantasy books and anything green. Size M.',
+            }),
+            'dislikes': forms.Textarea(attrs={
+                'rows': 3, 'class': 'form-control',
+                'placeholder': "e.g. I'm allergic to nuts. Not a fan of the colour pink. I already have too many mugs.",
+            }),
+        }
 
 
 class WishForm(forms.ModelForm):

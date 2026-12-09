@@ -21,7 +21,7 @@
                 <button type="submit" class="btn btn-primary w-100">Log in</button>
             </form>
             <div class="d-flex justify-content-between mt-3">
-                <a href="{% url 'accounts:forgot_password' %}">Forgot password?</a>
+                <span class="small text-muted">Forgot it? Ask your organiser.</span>
                 <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign up</a>
             </div>
         </div>

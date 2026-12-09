@@ -1,20 +1,19 @@
-from urllib.parse import quote
-
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
-from django.http import Http404, JsonResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from urllib.parse import quote
 
-from .emails import send_assignment_emails, send_reminder_emails, send_welcome_email
-from .forms import GroupForm, PreferencesForm, WishForm
-from .models import Assignment, Exclusion, Group, Membership, Message, Profile, Wish
+from .forms import GroupForm, LikesForm, WishForm
+from .models import Assignment, Exclusion, Group, Membership, Profile, Wish
 from .services import (
-    MIN_MEMBERS_TO_DRAW, DrawError, draw_names, giftee_for, members_without_wishes, santa_assignment_for,
+    DISLIKE_PROMPTS, LIKE_PROMPTS, MIN_MEMBERS_TO_DRAW, DrawError, draw_if_due, draw_names,
+    members_without_wishes,
 )
 
 
@@ -24,6 +23,10 @@ def _entry(group, user):
 
 def _join_url(request, group):
     return request.build_absolute_uri(reverse('join_link', args=[group.join_code]))
+
+
+def _group_url(group, anchor=''):
+    return reverse('groups:group_detail', args=[group.id]) + anchor
 
 
 def _add_member(request, group):
@@ -41,10 +44,16 @@ def _add_member(request, group):
     else:
         group.members.add(user)
         _entry(group, user)
-        send_welcome_email(group, user, request)
-        messages.success(request, f"You joined {group.name}! Now add a few wishes for your Santa.")
+        messages.success(request, f"You joined {group.name}! Now tell your Santa what you'd love, and what to avoid.")
         return True
     return False
+
+
+def _remove_from_group(group, user):
+    group.members.remove(user)
+    Membership.objects.filter(group=group, user=user).delete()
+    Exclusion.objects.filter(group=group, user_a=user).delete()
+    Exclusion.objects.filter(group=group, user_b=user).delete()
 
 
 # ---------------------------------------------------------------- groups
@@ -97,14 +106,13 @@ def join_link(request, code):
 def group_detail(request, group_id):
     # Only members (the admin is always a member) can open a group.
     group = get_object_or_404(Group, id=group_id, members=request.user)
+    draw_if_due(group)  # names are drawn automatically once the reveal time passes
     user = request.user
     entry = _entry(group, user)
     is_admin = user == group.admin
 
-    # Only ever look up who *you* give to. The receiver side is used only for
-    # the chat link, never to show a name (until the admin reveals).
+    # Only ever look up who *you* give to. Nobody can see who gives to them.
     as_santa = Assignment.objects.filter(group=group, giver=user).select_related('receiver').first()
-    as_giftee = santa_assignment_for(group, user)
     giftee_entry = Membership.objects.filter(group=group, user=as_santa.receiver).first() if as_santa else None
 
     members = list(group.members.order_by('first_name', 'username'))
@@ -113,9 +121,10 @@ def group_detail(request, group_id):
         'entry': entry,
         'wishes': entry.wishes.all(),
         'wish_form': WishForm(),
-        'prefs_form': PreferencesForm(instance=entry),
+        'likes_form': LikesForm(instance=entry),
+        'like_prompts': LIKE_PROMPTS,
+        'dislike_prompts': DISLIKE_PROMPTS,
         'as_santa': as_santa,
-        'as_giftee': as_giftee,
         'giftee_entry': giftee_entry,
         'members': members,
         'member_count': len(members),
@@ -127,17 +136,10 @@ def group_detail(request, group_id):
         missing = set(members_without_wishes(group).values_list('id', flat=True))
         context.update({
             'tracker': [{'user': m, 'has_wishes': m.id not in missing} for m in members],
-            'missing_count': len(missing),
             'exclusions': group.exclusions.select_related('user_a', 'user_b'),
             'enough_members': len(members) >= MIN_MEMBERS_TO_DRAW,
-            'can_draw': len(members) >= MIN_MEMBERS_TO_DRAW and not group.registration_open,
         })
     return render(request, 'groups/group_detail.html', context)
-
-
-@login_required
-def user_groups(request):
-    return redirect('accounts:dashboard')
 
 
 @login_required
@@ -149,16 +151,13 @@ def leave_group(request, group_id):
     elif group.admin == request.user:
         messages.error(request, "Admins can't leave their own group.")
     else:
-        group.members.remove(request.user)
-        Membership.objects.filter(group=group, user=request.user).delete()
-        Exclusion.objects.filter(group=group, user_a=request.user).delete()
-        Exclusion.objects.filter(group=group, user_b=request.user).delete()
+        _remove_from_group(group, request.user)
         messages.success(request, f"You left {group.name}.")
         return redirect('accounts:dashboard')
     return redirect('groups:group_detail', group_id=group_id)
 
 
-# ---------------------------------------------------------------- wishes
+# ---------------------------------------------------------------- wishes, likes, dislikes
 
 @login_required
 @require_POST
@@ -172,7 +171,7 @@ def add_wish(request, group_id):
         messages.success(request, "Wish added.")
     else:
         messages.error(request, "Please write what you'd like (and check the link starts with https://).")
-    return redirect(reverse('groups:group_detail', args=[group.id]) + '#my-wishes')
+    return redirect(_group_url(group, '#my-wishes'))
 
 
 @login_required
@@ -187,11 +186,11 @@ def delete_wish(request, group_id, wish_id):
 @require_POST
 def save_preferences(request, group_id):
     group = get_object_or_404(Group, id=group_id, members=request.user)
-    form = PreferencesForm(request.POST, instance=_entry(group, request.user))
+    form = LikesForm(request.POST, instance=_entry(group, request.user))
     if form.is_valid():
         form.save()
-        messages.success(request, "Preferences saved.")
-    return redirect(reverse('groups:group_detail', args=[group.id]) + '#my-wishes')
+        messages.success(request, "Saved. Your Santa will see this.")
+    return redirect(_group_url(group, '#my-likes'))
 
 
 # ---------------------------------------------------------------- admin
@@ -210,10 +209,7 @@ def remove_member(request, group_id):
     elif member == group.admin:
         messages.error(request, "The admin can't be removed from their own group.")
     else:
-        group.members.remove(member)
-        Membership.objects.filter(group=group, user=member).delete()
-        Exclusion.objects.filter(group=group, user_a=member).delete()
-        Exclusion.objects.filter(group=group, user_b=member).delete()
+        _remove_from_group(group, member)
         messages.success(request, f"{member} was removed from the group.")
     return redirect('groups:group_detail', group_id=group.id)
 
@@ -232,35 +228,24 @@ def close_registration(request, group_id):
 @login_required
 @require_POST
 def reopen_registration(request, group_id):
-    """Open sign-ups again with a new deadline. After a draw, this cancels the draw (with confirmation)."""
+    """Open sign-ups again with a new reveal time. After a draw, this cancels it (with confirmation)."""
     group = _admin_group(request, group_id)
     try:
         deadline = forms.DateTimeField().clean(request.POST.get('registration_deadline'))
     except forms.ValidationError:
         deadline = None
     if deadline is None or deadline <= timezone.now():
-        messages.error(request, "Pick a new deadline in the future.")
-        return redirect(reverse('groups:group_detail', args=[group.id]) + '#admin')
+        messages.error(request, "Pick a new date and time in the future.")
+        return redirect(_group_url(group, '#admin'))
     if group.names_drawn:
         if request.POST.get('confirm_cancel_draw') != 'yes':
-            messages.error(request, "Tick the box to confirm: reopening cancels the current draw and its chats.")
-            return redirect(reverse('groups:group_detail', args=[group.id]) + '#admin')
-        group.assignments.all().delete()  # also deletes their chat messages
+            messages.error(request, "Tick the box to confirm: reopening cancels the current draw.")
+            return redirect(_group_url(group, '#admin'))
+        group.assignments.all().delete()
         group.drawn_at = None
-        group.revealed_at = None
     group.registration_deadline = deadline
-    group.reminder_sent_at = None
     group.save()
     messages.success(request, f"Sign-ups are open again until {timezone.localtime(deadline):%d %b, %H:%M}.")
-    return redirect('groups:group_detail', group_id=group.id)
-
-
-@login_required
-@require_POST
-def send_reminders(request, group_id):
-    group = _admin_group(request, group_id)
-    sent = send_reminder_emails(group, members_without_wishes(group), request)
-    messages.success(request, f"Sent {sent} reminder email{'s' if sent != 1 else ''}.")
     return redirect('groups:group_detail', group_id=group.id)
 
 
@@ -280,7 +265,7 @@ def add_exclusion(request, group_id):
             messages.success(request, f"{a} and {b} won't draw each other.{note}")
         except IntegrityError:
             messages.info(request, "That rule already exists.")
-    return redirect(reverse('groups:group_detail', args=[group.id]) + '#admin')
+    return redirect(_group_url(group, '#admin'))
 
 
 @login_required
@@ -288,7 +273,7 @@ def add_exclusion(request, group_id):
 def delete_exclusion(request, group_id, exclusion_id):
     group = _admin_group(request, group_id)
     Exclusion.objects.filter(group=group, id=exclusion_id).delete()
-    return redirect(reverse('groups:group_detail', args=[group.id]) + '#admin')
+    return redirect(_group_url(group, '#admin'))
 
 
 @login_required
@@ -300,9 +285,6 @@ def assign_secret_santa(request, group_id):
     if group.names_drawn and redraw and request.POST.get('confirm_redraw') != 'yes':
         messages.error(request, "Tick the box to confirm you want to throw away the current draw.")
         return redirect('groups:group_detail', group_id=group.id)
-    if group.registration_open:
-        messages.error(request, "Sign-ups are still open. Wait for the deadline or close sign-ups first.")
-        return redirect('groups:group_detail', group_id=group.id)
 
     try:
         draw_names(group, redraw=redraw)
@@ -310,106 +292,8 @@ def assign_secret_santa(request, group_id):
         messages.error(request, str(exc))
         return redirect('groups:group_detail', group_id=group.id)
 
-    group.refresh_from_db()
-    try:
-        sent = send_assignment_emails(group, request)
-        note = f" {sent} email{'s' if sent != 1 else ''} sent."
-    except Exception:  # SMTP trouble shouldn't undo a finished draw.
-        note = " (Emails couldn't be sent — everyone can still see their giftee here.)"
     verb = "re-drawn" if redraw else "drawn"
     # The "draw" tag tells the page to throw confetti.
-    messages.success(request, f"Names {verb}!{note}", extra_tags='draw')
+    messages.success(request, f"Names {verb}! Everyone can open the group now to see who they're gifting.",
+                     extra_tags='draw')
     return redirect('groups:group_detail', group_id=group.id)
-
-
-@login_required
-@require_POST
-def reveal_santas(request, group_id):
-    group = _admin_group(request, group_id)
-    if group.names_drawn and not group.revealed:
-        group.revealed_at = timezone.now()
-        group.save(update_fields=['revealed_at', 'updated_at'])
-        messages.success(request, "Santas revealed! Everyone can now see who their Santa was.", extra_tags='draw')
-    return redirect('groups:group_detail', group_id=group.id)
-
-
-# ---------------------------------------------------------------- gift status
-
-@login_required
-@require_POST
-def gift_status(request, assignment_id):
-    a = get_object_or_404(Assignment, id=assignment_id)
-    if a.giver_id == request.user.id:
-        a.gift_sent = not a.gift_sent
-    elif a.receiver_id == request.user.id:
-        a.gift_received = not a.gift_received
-    else:
-        raise Http404
-    a.save(update_fields=['gift_sent', 'gift_received'])
-    return redirect('groups:group_detail', group_id=a.group_id)
-
-
-# ---------------------------------------------------------------- anonymous chat
-
-def _chat_role(request, assignment_id):
-    """(assignment, is_santa) for a chat the user belongs to, else 404."""
-    a = get_object_or_404(Assignment.objects.select_related('group', 'giver', 'receiver'), id=assignment_id)
-    if a.giver_id == request.user.id:
-        return a, True
-    if a.receiver_id == request.user.id:
-        return a, False
-    raise Http404
-
-
-def _identity_hints(user):
-    """Words that would give a Santa away if they typed them."""
-    hints = {user.email.lower(), user.email.split('@')[0].lower(), user.username.lower(), user.first_name.lower()}
-    return {h for h in hints if len(h) >= 3}
-
-
-def _serialize(messages_qs, is_santa):
-    return [{
-        'id': m.id,
-        'mine': m.from_santa == is_santa,
-        'text': m.text,
-        'time': timezone.localtime(m.created_at).strftime('%d %b, %H:%M'),
-    } for m in messages_qs]
-
-
-@login_required
-def chat(request, assignment_id):
-    a, is_santa = _chat_role(request, assignment_id)
-    if is_santa:
-        other_name = str(a.receiver)
-    elif a.group.revealed:
-        other_name = f"{a.giver} (your Santa)"
-    else:
-        other_name = "Your Secret Santa"
-    return render(request, 'groups/chat.html', {
-        'assignment': a, 'group': a.group, 'is_santa': is_santa, 'other_name': other_name,
-    })
-
-
-@login_required
-def chat_messages(request, assignment_id):
-    a, is_santa = _chat_role(request, assignment_id)
-
-    if request.method == 'POST':
-        text = request.POST.get('text', '').strip()[:1000]
-        if not text:
-            return JsonResponse({'error': 'Message is empty.'}, status=400)
-        if is_santa and not a.group.revealed and request.POST.get('confirm') != '1':
-            lowered = text.lower()
-            if any(h in lowered for h in _identity_hints(request.user)):
-                return JsonResponse({'warning': "This looks like it might give you away. Send anyway?"}, status=409)
-        Message.objects.create(assignment=a, from_santa=is_santa, text=text)
-
-    # Mark the other side's messages as read.
-    a.messages.filter(from_santa=not is_santa, read_at__isnull=True).update(read_at=timezone.now())
-
-    after = request.GET.get('after') or request.POST.get('after') or 0
-    try:
-        after = int(after)
-    except ValueError:
-        after = 0
-    return JsonResponse({'messages': _serialize(a.messages.filter(id__gt=after), is_santa)})
