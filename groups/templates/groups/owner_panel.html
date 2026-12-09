@@ -37,5 +37,29 @@
     {% empty %}
         <p class="wn-empty">No groups yet.</p>
     {% endfor %}
+
+    <div class="postcard-card mb-4" id="people">
+        <h4 class="mb-1">Everyone signed up ({{ people|length }})</h4>
+        <p class="small text-muted">Someone forgot their password? Make a reset link and send it to them. It works once and expires after 3 days.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Name</th><th>Email</th><th>Joined</th><th></th></tr></thead>
+                <tbody>
+                    {% for p in people %}
+                        <tr>
+                            <td>{{ p }}{% if p.is_superuser %} <span class="badge text-bg-secondary">owner</span>{% endif %}</td>
+                            <td class="small">{{ p.email }}</td>
+                            <td class="small">{{ p.date_joined|date:"j M Y" }}</td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'groups:owner_reset_link' p.id %}">{% csrf_token %}
+                                    <button class="btn btn-outline-success btn-sm"><i class="fa-solid fa-key" aria-hidden="true"></i> Make reset link</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 {% endblock %}

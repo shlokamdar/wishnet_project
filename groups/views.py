@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
 from django.http import Http404
@@ -351,7 +352,19 @@ def owner_panel(request):
         'rows': [{'member': m, 'gives_to': giving.get((g.id, m.id))}
                  for m in sorted(g.members.all(), key=lambda u: u.display_name.lower())],
     } for g in groups]
-    return render(request, 'groups/owner_panel.html', {'data': data})
+    people = get_user_model().objects.order_by('first_name', 'email')
+    return render(request, 'groups/owner_panel.html', {'data': data, 'people': people})
+
+
+@login_required
+@require_POST
+def owner_reset_link(request, user_id):
+    """Site owner makes a one-time "choose your password" link to send to someone who forgot theirs."""
+    from accounts.password_links import password_link_path
+    _site_owner(request)
+    person = get_object_or_404(get_user_model(), id=user_id)
+    link = request.build_absolute_uri(password_link_path(person))
+    return render(request, 'groups/owner_reset_link.html', {'person': person, 'link': link})
 
 
 @login_required

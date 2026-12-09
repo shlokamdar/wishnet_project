@@ -21,4 +21,5 @@ urlpatterns = [
     path('group/<int:group_id>/members.csv', views.members_csv, name='members_csv'),
     path('owner/', views.owner_panel, name='owner_panel'),
     path('owner/all.csv', views.owner_csv, name='owner_csv'),
+    path('owner/reset-link/<int:user_id>/', views.owner_reset_link, name='owner_reset_link'),
 ]

@@ -14,6 +14,7 @@
                 </div>
             {% endfor %}
             <div class="d-flex gap-2 justify-content-end">
+                <a href="{% url 'accounts:change_password' %}" class="btn btn-link me-auto px-0"><i class="fa-solid fa-key" aria-hidden="true"></i> Change password</a>
                 <a href="{% url 'accounts:view_profile' user.id %}" class="btn btn-outline-secondary">Cancel</a>
                 <button class="btn btn-primary">Save</button>
             </div>

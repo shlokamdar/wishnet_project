@@ -41,3 +41,30 @@ class PasswordLinkTests(TestCase):
         owner.refresh_from_db()
         self.assertTrue(owner.check_password('Fresh-Passw0rd!9'))
         self.assertContains(self.client.get(path, follow=True), 'This link has expired')
+
+
+class ChangePasswordAndOwnerLinkTests(TestCase):
+    def test_change_password_needs_old_one(self):
+        u = User.objects.create_user('a@example.com', 'a@example.com', 'Old-Passw0rd!1')
+        self.client.force_login(u)
+        url = reverse('accounts:change_password')
+        self.client.post(url, {'old_password': 'wrong', 'new_password1': 'New-Passw0rd!2', 'new_password2': 'New-Passw0rd!2'})
+        u.refresh_from_db()
+        self.assertTrue(u.check_password('Old-Passw0rd!1'))
+        self.client.post(url, {'old_password': 'Old-Passw0rd!1', 'new_password1': 'New-Passw0rd!2', 'new_password2': 'New-Passw0rd!2'})
+        u.refresh_from_db()
+        self.assertTrue(u.check_password('New-Passw0rd!2'))
+
+    def test_only_owner_can_make_reset_links(self):
+        friend = User.objects.create_user('f@example.com', 'f@example.com', 'pw-Passw0rd!')
+        url = reverse('groups:owner_reset_link', args=[friend.id])
+        self.client.force_login(friend)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        owner = User.objects.create_superuser('o@example.com', 'o@example.com', 'pw-Passw0rd!')
+        self.client.force_login(owner)
+        resp = self.client.post(url)
+        self.assertContains(resp, '/accounts/set-password/')
+        link = resp.context['link']
+        self.client.logout()
+        page = self.client.get(link, follow=True)
+        self.assertContains(page, 'Choose your password')

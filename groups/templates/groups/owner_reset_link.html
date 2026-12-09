@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Reset link · WishNet{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width:620px">
+    <a href="{% url 'groups:owner_panel' %}#people" class="small"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Owner panel</a>
+    <div class="postcard-card mt-2">
+        <h3 class="mb-2"><i class="fa-solid fa-key" aria-hidden="true"></i> Reset link for {{ person }}</h3>
+        <p class="small text-muted">Send this to {{ person.email }} (WhatsApp or text is fine). Whoever opens it can set a new password for this account, so only send it to them. It works once and expires after 3 days.</p>
+        <div class="input-group mb-2">
+            <input id="reset-link" class="form-control" value="{{ link }}" readonly aria-label="Reset link">
+            <button class="btn btn-success" type="button" onclick="navigator.clipboard.writeText(document.getElementById('reset-link').value);this.textContent='Copied'">Copy</button>
+        </div>
+        <a class="btn btn-outline-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text={{ link|urlencode }}"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Share on WhatsApp</a>
+    </div>
+</div>
+{% endblock %}

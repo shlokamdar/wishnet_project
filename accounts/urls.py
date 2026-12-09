@@ -19,6 +19,10 @@ urlpatterns = [
         template_name='accounts/set_password.html',
         success_url=reverse_lazy('accounts:set_password_done'),
     ), name='set_password'),
+    path('change-password/', auth_views.PasswordChangeView.as_view(
+        template_name='accounts/change_password.html',
+        success_url=reverse_lazy('accounts:set_password_done'),
+    ), name='change_password'),
     path('set-password/done/', auth_views.PasswordResetCompleteView.as_view(
         template_name='accounts/set_password_done.html',
     ), name='set_password_done'),
