@@ -420,3 +420,18 @@ class CsvAndOwnerPanelTests(TestCase):
         self.client.force_login(self.admin)
         body = self.client.get(reverse('groups:members_csv', args=[self.group.id])).content.decode('utf-8-sig')
         self.assertIn("'=HYPERLINK", body)
+
+
+class InviteVisibilityTests(TestCase):
+    def test_only_organiser_sees_join_code_and_link(self):
+        admin, member = make_users('iv', 2)
+        group = Group.objects.create(name='Club', admin=admin, budget_limit=500,
+                                     registration_deadline=timezone.now() + timedelta(days=2))
+        group.members.add(admin, member)
+        url = reverse('groups:group_detail', args=[group.id])
+        self.client.force_login(member)
+        page = self.client.get(url)
+        self.assertNotContains(page, group.join_code)
+        self.assertNotContains(page, 'Invite people')
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(url), group.join_code)

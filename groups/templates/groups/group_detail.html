@@ -112,7 +112,7 @@
         </div>
 
         <div class="col-lg-5">
-            {% if group.registration_open %}
+            {% if is_admin and group.registration_open %}
             <div class="postcard-card mb-4">
                 <h5 class="display-font"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Invite people</h5>
                 <p class="mb-1 small text-muted">Join code</p>

@@ -130,7 +130,7 @@ def group_detail(request, group_id):
         'members': members,
         'member_count': len(members),
         'min_members': MIN_MEMBERS_TO_DRAW,
-        'join_url': _join_url(request, group),
+        'join_url': _join_url(request, group) if is_admin else '',
         'is_admin': is_admin,
     }
     if is_admin:
