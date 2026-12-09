@@ -435,3 +435,24 @@ class InviteVisibilityTests(TestCase):
         self.assertNotContains(page, 'Invite people')
         self.client.force_login(admin)
         self.assertContains(self.client.get(url), group.join_code)
+
+
+class SimplePasswordAndLeaveTests(TestCase):
+    def test_simple_password_allowed(self):
+        self.client.post(reverse('accounts:register'), {
+            'first_name': 'Kim', 'email': 'kim@example.com', 'food_preference': 'veg',
+            'password1': '1234', 'password2': '1234'})
+        self.assertTrue(User.objects.get(email='kim@example.com').check_password('1234'))
+
+    def test_cannot_leave_after_signups_close_or_draw(self):
+        admin, a, b = make_users('lv', 3)
+        group = Group.objects.create(name='G', admin=admin, budget_limit=500,
+                                     registration_deadline=timezone.now() + timedelta(days=1))
+        group.members.add(admin, a, b)
+        group.registration_deadline = timezone.now() - timedelta(minutes=1)
+        group.save()
+        self.client.force_login(a)
+        self.client.post(reverse('groups:leave_group', args=[group.id]))
+        self.assertIn(a, group.members.all())
+        page = self.client.get(reverse('groups:group_detail', args=[group.id]))
+        self.assertNotContains(page, 'Leave group')

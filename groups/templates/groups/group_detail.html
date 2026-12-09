@@ -218,7 +218,7 @@
                     <div class="col-2 d-grid"><button class="btn btn-outline-success btn-sm">Add</button></div>
                 </form>
             </div>
-            {% elif not group.names_drawn %}
+            {% elif group.registration_open %}
                 <form method="post" action="{% url 'groups:leave_group' group.id %}" onsubmit="return confirm('Leave this group?')">{% csrf_token %}
                     <button type="submit" class="btn btn-outline-secondary btn-sm">Leave group</button>
                 </form>

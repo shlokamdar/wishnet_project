@@ -147,8 +147,8 @@ def group_detail(request, group_id):
 @require_POST
 def leave_group(request, group_id):
     group = get_object_or_404(Group, id=group_id, members=request.user)
-    if group.names_drawn:
-        messages.error(request, "Names have already been drawn, so you can't leave this group.")
+    if group.names_drawn or not group.registration_open:
+        messages.error(request, "Sign-ups have closed for this group, so you can't leave it now.")
     elif group.admin == request.user:
         messages.error(request, "Admins can't leave their own group.")
     else:
