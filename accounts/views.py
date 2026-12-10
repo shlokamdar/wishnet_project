@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from urllib.parse import quote
 
 from groups.models import Assignment, Group, Profile
 from groups.services import draw_if_due
@@ -18,6 +19,25 @@ def _safe_next(request, default):
     if target and url_has_allowed_host_and_scheme(target, {request.get_host()}, request.is_secure()):
         return target
     return default
+
+
+def csrf_failure(request, reason=''):
+    """Shown instead of Django's "CSRF verification failed" page.
+
+    It happens when a form is older than the browser's security cookie: the Back
+    button after logging in, a double tap, or a link opened in one app's browser and
+    finished in another. Nothing was saved; send them back to a fresh copy of the page.
+    """
+    next_url = _safe_next(request, '')
+    if request.user.is_authenticated and next_url:
+        retry_url = next_url
+    elif request.path.startswith('/accounts/') and next_url:
+        retry_url = f'{request.path}?next={quote(next_url)}'
+    else:
+        retry_url = request.path if request.method == 'GET' else (request.META.get('HTTP_REFERER') or '')
+        if not url_has_allowed_host_and_scheme(retry_url, {request.get_host()}, request.is_secure()):
+            retry_url = '/'
+    return render(request, 'page_expired.html', {'retry_url': retry_url}, status=403)
 
 
 def index(request):
@@ -47,6 +67,9 @@ def dashboard(request):
 
 def register(request):
     next_url = _safe_next(request, '')
+    if request.user.is_authenticated:
+        # Already signed in (e.g. pressed Back after signing up): just carry on.
+        return redirect(next_url or 'accounts:dashboard')
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
@@ -62,6 +85,8 @@ def register(request):
 
 def login_view(request):
     next_url = _safe_next(request, '')
+    if request.user.is_authenticated:
+        return redirect(next_url or 'accounts:dashboard')
     if request.method == 'POST':
         data = request.POST.copy()
         # New accounts use their email as the username, so emails log in too.

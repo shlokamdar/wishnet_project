@@ -89,6 +89,18 @@
             }
         </script>
     {% endif %}{% endfor %}
+    <script>
+        // One tap per form: a second tap would send an out-of-date form and show "page expired".
+        document.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;  // e.g. the person said "Cancel" to a confirm box
+            var buttons = e.target.querySelectorAll('button[type=submit], button:not([type]), input[type=submit]');
+            setTimeout(function () { buttons.forEach(function (b) { if (!b.disabled) { b.disabled = true; b.dataset.wnTapped = '1'; } }); }, 0);
+        });
+        // Coming back with the Back button: make the buttons usable again.
+        window.addEventListener('pageshow', function () {
+            document.querySelectorAll('[data-wn-tapped]').forEach(function (b) { b.disabled = false; delete b.dataset.wnTapped; });
+        });
+    </script>
     {% block script %}{% endblock script %}
 </body>
 </html>

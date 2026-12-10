@@ -456,3 +456,51 @@ class SimplePasswordAndLeaveTests(TestCase):
         self.assertIn(a, group.members.all())
         page = self.client.get(reverse('groups:group_detail', args=[group.id]))
         self.assertNotContains(page, 'Leave group')
+
+
+class InviteLinkReliabilityTests(TestCase):
+    """Invite links: clear reasons when you can't join, and no scary "CSRF failed" page."""
+
+    def setUp(self):
+        self.admin, self.alice = make_users('inv', 2)
+        self.group = Group.objects.create(name='Office', admin=self.admin, budget_limit=500,
+                                          registration_deadline=timezone.now() + timedelta(days=2))
+        self.group.members.add(self.admin)
+        self.link = reverse('join_link', args=[self.group.join_code])
+
+    def test_closed_group_explains_why_to_logged_in_person(self):
+        self.group.registration_deadline = timezone.now() - timedelta(minutes=1)
+        self.group.save()
+        self.client.force_login(self.alice)
+        resp = self.client.get(self.link)
+        self.assertContains(resp, 'Sign-ups for this group have closed.')
+        self.assertNotContains(resp, 'Sign up and join')
+
+    def test_full_group_explains_why(self):
+        self.group.group_members_limit = 1
+        self.group.save()
+        resp = self.client.get(self.link)
+        self.assertContains(resp, 'This group is full.')
+        self.assertNotContains(resp, 'Sign up and join')
+
+    def test_logged_in_person_opening_signup_or_login_goes_straight_on(self):
+        self.client.force_login(self.alice)
+        for name in ('accounts:register', 'accounts:login'):
+            resp = self.client.get(reverse(name) + '?next=' + self.link)
+            self.assertRedirects(resp, self.link, fetch_redirect_response=False)
+
+    def test_stale_form_shows_friendly_page_not_django_403(self):
+        csrf_client = self.client_class(enforce_csrf_checks=True)
+        resp = csrf_client.post(reverse('accounts:login'), {
+            'username': self.alice.email, 'password': 'pw-Passw0rd!', 'next': self.link,
+        })
+        self.assertEqual(resp.status_code, 403)
+        self.assertContains(resp, 'This page expired', status_code=403)
+        self.assertContains(resp, 'href="/accounts/login/?next=' + self.link, status_code=403)
+        self.assertNotContains(resp, 'CSRF verification failed', status_code=403)
+
+    def test_back_button_resubmit_after_login_just_continues(self):
+        csrf_client = self.client_class(enforce_csrf_checks=True)
+        csrf_client.force_login(self.alice)
+        resp = csrf_client.post(reverse('accounts:login'), {'csrfmiddlewaretoken': 'stale', 'next': self.link})
+        self.assertContains(resp, 'href="' + self.link + '"', status_code=403)

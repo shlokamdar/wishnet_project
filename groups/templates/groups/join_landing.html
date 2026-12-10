@@ -10,11 +10,17 @@
             <h2 class="mb-2">{{ group.name }}</h2>
             <p class="text-muted mb-1">Organised by {{ group.admin }} · Budget ₹{{ group.budget_limit }}</p>
             {% if group.registration_deadline %}<p class="text-muted">Sign up before {{ group.registration_deadline|date:"j M Y, H:i" }}</p>{% endif %}
-            {% if group.registration_open %}
+            {% if problem %}
+                <div class="alert alert-warning mb-3" role="alert">
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ problem }}
+                    <div class="small mt-1">If you think this is a mistake, ask {{ group.admin }} about it.</div>
+                </div>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-success w-100">Go to my dashboard</a>
+                {% endif %}
+            {% else %}
                 <a href="{% url 'accounts:register' %}?next={{ next }}" class="btn btn-primary btn-lg w-100 mb-2">Sign up and join</a>
                 <a href="{% url 'accounts:login' %}?next={{ next }}" class="btn btn-outline-success w-100">I already have an account</a>
-            {% else %}
-                <p class="wn-empty">Sign-ups for this group have closed.</p>
             {% endif %}
         </div>
     </div>

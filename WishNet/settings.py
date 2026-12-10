@@ -160,6 +160,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.CustomUser'
 
 LOGIN_URL = 'accounts:login'
+CSRF_FAILURE_VIEW = 'accounts.views.csrf_failure'  # friendly "page expired" screen instead of Django's 403
 LOGIN_REDIRECT_URL = 'accounts:dashboard'
 
 

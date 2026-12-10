@@ -30,24 +30,31 @@ def _group_url(group, anchor=''):
     return reverse('groups:group_detail', args=[group.id]) + anchor
 
 
+def _join_problem(group):
+    """Why nobody new can join `group` right now, or None if they can."""
+    if group.names_drawn:
+        return "Names have already been drawn for this group, so it's closed to new members."
+    if not group.registration_open:
+        return "Sign-ups for this group have closed."
+    if group.members.count() >= group.group_members_limit:
+        return "This group is full."
+    return None
+
+
 def _add_member(request, group):
     """Join `group` as request.user. Returns True on success; adds a message either way."""
     user = request.user
     if group.members.filter(id=user.id).exists():
         messages.info(request, f"You're already in {group.name}.")
         return True
-    if group.names_drawn:
-        messages.error(request, "Names have already been drawn for this group, so it's closed to new members.")
-    elif not group.registration_open:
-        messages.error(request, "Sign-ups for this group have closed.")
-    elif group.members.count() >= group.group_members_limit:
-        messages.error(request, "This group is full.")
-    else:
-        group.members.add(user)
-        _entry(group, user)
-        messages.success(request, f"You joined {group.name}! Now tell your Santa what you'd love, and what to avoid.")
-        return True
-    return False
+    problem = _join_problem(group)
+    if problem:
+        messages.error(request, problem)
+        return False
+    group.members.add(user)
+    _entry(group, user)
+    messages.success(request, f"You joined {group.name}! Now tell your Santa what you'd love, and what to avoid.")
+    return True
 
 
 def _remove_from_group(group, user):
@@ -94,13 +101,14 @@ def join_link(request, code):
     group = Group.objects.filter(join_code=code.upper()).first()
     if group is None:
         raise Http404
-    if not request.user.is_authenticated:
-        return render(request, 'groups/join_landing.html', {
-            'group': group, 'next': quote(request.get_full_path()),
-        })
-    if _add_member(request, group):
-        return redirect('groups:group_detail', group_id=group.id)
-    return redirect('accounts:dashboard')
+    if request.user.is_authenticated:
+        if group.members.filter(id=request.user.id).exists() or not _join_problem(group):
+            _add_member(request, group)
+            return redirect('groups:group_detail', group_id=group.id)
+    # Logged out, or can't join: show the invite with the reason spelled out.
+    return render(request, 'groups/join_landing.html', {
+        'group': group, 'next': quote(request.get_full_path()), 'problem': _join_problem(group),
+    })
 
 
 @login_required
